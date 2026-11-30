@@ -82,3 +82,17 @@ describe('古い版のバックアップ', () => {
     expect(v.data.tables.inboxItems).toEqual([]);
   });
 });
+
+describe('Google 翻訳アプリの URL', () => {
+  it('Android では翻訳アプリを開き、なければ Web に戻る。文は URL に正しく入る', async () => {
+    const { googleTranslateAppUrl } = await import('../features/interpret/interpretRepo');
+    const ua = Object.getOwnPropertyDescriptor(globalThis.navigator, 'userAgent');
+    Object.defineProperty(globalThis.navigator, 'userAgent', { value: 'Mozilla/5.0 (Linux; Android 14)', configurable: true });
+    const u = googleTranslateAppUrl('Apa kabar? & #1', 'id', 'ja');
+    expect(u.startsWith('intent://translate.google.com/?')).toBe(true);
+    expect(u).toContain('package=com.google.android.apps.translate');
+    expect(u).toContain('text=Apa+kabar%3F+%26+%231');
+    expect(decodeURIComponent(u.split('S.browser_fallback_url=')[1].replace(/;end$/, ''))).toContain('https://translate.google.com/?');
+    if (ua) Object.defineProperty(globalThis.navigator, 'userAgent', ua);
+  });
+});

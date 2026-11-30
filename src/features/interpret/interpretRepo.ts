@@ -143,7 +143,7 @@ export async function findCachedTranslation(db: TravelDB, text: string, srcLang:
   const key = normalizeSource(text);
   if (!key) return null;
   const done = await db.interpretations.where('status').equals('done').toArray();
-  const hits = done.filter((i) => i.via !== 'google' && i.targetText && i.sourceText && i.sourceLang === srcLang && normalizeSource(i.sourceText) === key);
+  const hits = done.filter((i) => (i.via !== 'google' || !!i.manual) && i.targetText && i.sourceText && i.sourceLang === srcLang && normalizeSource(i.sourceText) === key);
   hits.sort((a, b) => Number(!!b.manual) - Number(!!a.manual) || b.createdAt.localeCompare(a.createdAt));
   return hits[0] ?? null;
 }
@@ -318,6 +318,17 @@ export function startLiveRecognition(
 export function googleTranslateUrl(text: string, from: 'ja' | 'id' | 'auto', to: 'ja' | 'id') {
   const p = new URLSearchParams({ sl: from, tl: to, text, op: 'translate' });
   return `https://translate.google.com/?${p.toString()}`;
+}
+
+/**
+ * Android では Google 翻訳アプリで開く（オフライン用の言語データがあれば通信なしで訳せる）。
+ * アプリがなければ Web の Google 翻訳を開く。Android 以外は Web を開く。
+ */
+export function googleTranslateAppUrl(text: string, from: 'ja' | 'id' | 'auto', to: 'ja' | 'id') {
+  const web = googleTranslateUrl(text, from, to);
+  if (typeof navigator === 'undefined' || !/Android/i.test(navigator.userAgent)) return web;
+  const p = new URLSearchParams({ sl: from, tl: to, text, op: 'translate' });
+  return `intent://translate.google.com/?${p.toString()}#Intent;scheme=https;package=com.google.android.apps.translate;S.browser_fallback_url=${encodeURIComponent(web)};end`;
 }
 
 export function guessLang(text: string): 'ja' | 'id' {

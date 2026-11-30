@@ -11,7 +11,7 @@ import { extForMime, micErrorMessage, openMic, pickAudioFormat, recordingSupport
 import {
   WAIT_FALLBACK_MS,
   fetchAudio,
-  googleTranslateUrl,
+  googleTranslateAppUrl,
   guessLang,
   pullHistory,
   recognizeOnce,
@@ -583,7 +583,17 @@ export function InterpretScreen() {
   // 全画面は、履歴の最新の内容（速い訳 → 高精度の訳の差し替え）を映す
   const liveBig = big ? (items.find((i) => i.id === big.id) ?? big) : null;
 
-  const pcDown = !canUsePc || (worker !== null && !worker.online);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', on);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', on);
+    };
+  }, []);
+  const pcDown = !online || !canUsePc || (worker !== null && !worker.online);
   const stuck = !!current && (current.status === 'queued' || current.status === 'local') && now - Date.parse(current.createdAt) > WAIT_FALLBACK_MS;
 
   return (
@@ -659,7 +669,7 @@ export function InterpretScreen() {
 
       {current && <ResultCard item={current} onBig={() => openBig(current)} />}
 
-      {(pcDown || stuck) && <Fallback item={current} mode={mode} reason={!canUsePc ? 'login' : stuck ? 'stuck' : 'down'} />}
+      {(pcDown || stuck) && <Fallback item={current} mode={mode} reason={!online ? 'offline' : !canUsePc ? 'login' : stuck ? 'stuck' : 'down'} />}
 
       <h2>履歴</h2>
       {items.length === 0 ? (
@@ -759,7 +769,7 @@ function srcLangOf(it: Interpretation): 'ja' | 'id' {
 }
 
 function statusLabel(it: Interpretation) {
-  if (it.via === 'google') return '未翻訳（Google 翻訳で表示）';
+  if (it.via === 'google') return it.targetText ? '翻訳済み（Google 翻訳の訳を貼り付け）' : '未翻訳（Google 翻訳で表示）';
   switch (it.status) {
     case 'local':
       return '翻訳待ち（未送信・端末に保存済み）';
@@ -827,7 +837,7 @@ function ResultCard({ item, onBig }: { item: Interpretation; onBig: () => void }
 }
 
 /** 家の PC につながらないときの代わり：Chrome の音声認識で文字にして Google 翻訳で開く */
-function Fallback({ item, mode, reason }: { item: Interpretation | null; mode: Mode; reason: 'login' | 'down' | 'stuck' }) {
+function Fallback({ item, mode, reason }: { item: Interpretation | null; mode: Mode; reason: 'login' | 'down' | 'stuck' | 'offline' }) {
   const { db, toast } = useApp();
   const [listening, setListening] = useState<null | { stop: () => void }>(null);
   const [heard, setHeard] = useState<{ text: string; lang: 'ja' | 'id' } | null>(null);
@@ -836,9 +846,21 @@ function Fallback({ item, mode, reason }: { item: Interpretation | null; mode: M
 
   const open = async (src: string, from: 'ja' | 'id') => {
     const to = from === 'ja' ? 'id' : 'ja';
-    window.open(googleTranslateUrl(src, from, to), '_blank', 'noopener');
+    window.open(googleTranslateAppUrl(src, from, to), '_blank', 'noopener');
+    const id = newId();
+    // 翻訳アプリで訳をコピーして戻ったら、貼って履歴に残す（次から同じ文で使い回せる）
+    toast('Google 翻訳で訳をコピーしたら「訳を貼る」を押してください', {
+      action: {
+        label: '訳を貼る',
+        run: () =>
+          void navigator.clipboard
+            .readText()
+            .then((t) => (t.trim() ? fixTranslation(db, id, t.trim()).then(() => toast('訳を履歴に残しました')) : toast('クリップボードが空です')))
+            .catch(() => toast('貼り付けられませんでした。履歴の項目を開き「✎ 訳を直す」で入れてください', { kind: 'error' })),
+      },
+    });
     await db.interpretations.put({
-      id: newId(),
+      id,
       createdAt: new Date().toISOString(),
       mode: from === 'ja' ? 'ja-id' : 'id-ja',
       sourceText: src,
@@ -864,7 +886,9 @@ function Fallback({ item, mode, reason }: { item: Interpretation | null; mode: M
     <section className="card warn-card">
       <h2>代わりの方法</h2>
       <p className="small">
-        {reason === 'login'
+        {reason === 'offline'
+          ? '通信がありません。Google 翻訳アプリにオフライン用の言語データを入れていれば、下のボタンで通信なしで訳せます。'
+          : reason === 'login'
           ? '家の PC を使うにはログインが必要です。'
           : reason === 'stuck'
             ? '家の PC からまだ返事がありません。'
@@ -874,7 +898,7 @@ function Fallback({ item, mode, reason }: { item: Interpretation | null; mode: M
       </p>
       {known && (
         <button className="btn primary" onClick={() => void open(known, knownLang)}>
-          「{known.slice(0, 20)}{known.length > 20 ? '…' : ''}」を Google 翻訳で開く
+          「{known.slice(0, 20)}{known.length > 20 ? '…' : ''}」を Google 翻訳{/Android/i.test(navigator.userAgent) ? 'アプリ' : ''}で訳す
         </button>
       )}
       {speechRecognitionAvailable() ? (
