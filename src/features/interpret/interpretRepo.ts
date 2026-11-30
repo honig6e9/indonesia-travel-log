@@ -13,9 +13,21 @@ export const WORKER_STALE_MS = 90_000;
 /** 受付からこの時間たっても処理が始まらなければ、代わりの方法を出す */
 export const WAIT_FALLBACK_MS = 40_000;
 
+export interface StorageStatus {
+  used_mb: number;
+  quota_mb: number;
+  used_pct: number;
+  archived: number;
+  archived_mb: number;
+  before_pct?: number;
+  checked_at: string;
+}
+
 export interface WorkerState {
   lastSeen: string | null;
   online: boolean;
+  /** クラウドの使用量（家の PC が見張っている） */
+  storage?: StorageStatus | null;
 }
 
 interface JobRow {
@@ -48,10 +60,11 @@ function fromJob(j: JobRow): Partial<Interpretation> {
 }
 
 export async function workerState(sb: SupabaseClient): Promise<WorkerState> {
-  const { data, error } = await sb.from('interpret_worker').select('last_seen').order('last_seen', { ascending: false }).limit(1);
+  const { data, error } = await sb.from('interpret_worker').select('last_seen, info').order('last_seen', { ascending: false }).limit(1);
   if (error) throw error;
   const lastSeen = (data?.[0]?.last_seen as string | undefined) ?? null;
-  return { lastSeen, online: !!lastSeen && Date.now() - Date.parse(lastSeen) < WORKER_STALE_MS };
+  const storage = ((data?.[0]?.info as { storage?: StorageStatus } | null)?.storage ?? null) as StorageStatus | null;
+  return { lastSeen, online: !!lastSeen && Date.now() - Date.parse(lastSeen) < WORKER_STALE_MS, storage: storage && 'used_pct' in storage ? storage : null };
 }
 
 /** 未送信の 1 件を送る（音声のアップロード → 受付）。同じ ID の再送は安全 */

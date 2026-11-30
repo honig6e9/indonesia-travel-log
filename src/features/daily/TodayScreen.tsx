@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../../app/context';
 import { navigate } from '../../app/router';
@@ -18,6 +18,8 @@ import { PhotoButton } from '../media/PhotoButton';
 import { NoteSheet } from '../notes/NoteSheet';
 import { notesOn } from '../notes/notesRepo';
 import { SyncStatusLine } from '../sync/SyncStatus';
+import { supabase } from '../../lib/supabase';
+import { workerState, type StorageStatus } from '../interpret/interpretRepo';
 import { byPlanned, formatPeriod, isOverdue, isPlannedOn, periodOf } from '../checklist/period';
 import { pendingInboxCount } from '../inbox/inboxRepo';
 import { usePendingShares } from '../inbox/InboxScreen';
@@ -57,6 +59,17 @@ export function TodayScreen() {
   const tasks = useLiveQuery(() => listItems(db, trip.id, 'task'), [db, trip.id]) ?? [];
   const inboxCount = useLiveQuery(() => pendingInboxCount(db, trip.id), [db, trip.id]) ?? 0;
   const shares = usePendingShares();
+  // クラウドの空き（家の PC が見張っている）。空きが 10% 未満のとき・退避したときに知らせる
+  const { session } = useApp();
+  const [storage, setStorage] = useState<StorageStatus | null>(null);
+  useEffect(() => {
+    if (!supabase || !session) return;
+    const sb = supabase;
+    const load = () => void workerState(sb).then((w) => setStorage(w.storage ?? null)).catch(() => undefined);
+    load();
+    const t = window.setInterval(load, 5 * 60_000);
+    return () => window.clearInterval(t);
+  }, [session]);
   const foods = useLiveQuery(() => listItems(db, trip.id, 'food'), [db, trip.id]) ?? [];
   const notes = useLiveQuery(() => notesOn(db, trip.id, date), [db, trip.id, date]) ?? [];
   const media = useLiveQuery(() => mediaOn(db, trip.id, date), [db, trip.id, date]) ?? [];
@@ -100,6 +113,13 @@ export function TodayScreen() {
     <div className="screen">
       <DateHeader />
       <SyncStatusLine />
+      {storage && (storage.used_pct >= 90 || storage.archived > 0) && (
+        <p className="banner warn">
+          {storage.archived > 0
+            ? `☁ クラウドの空きが少なくなったため、古い音声・写真 ${storage.archived} 件（${storage.archived_mb} MB）を家の PC に退避してクラウドから消しました。いまの使用量は ${storage.used_pct}%（${storage.used_mb} / ${storage.quota_mb} MB）です。`
+            : `☁ クラウドの空きが残り ${Math.max(0, Math.round(100 - storage.used_pct))}% です（${storage.used_mb} / ${storage.quota_mb} MB）。家の PC が古い音声・写真を退避します。`}
+        </p>
+      )}
       <section className="card quick-card">
         <div className="quick">
             <button className="btn" onClick={() => setSheet({ kind: 'note' })}>📝 メモ</button>

@@ -21,6 +21,8 @@ import sys
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
+
+import storage_keeper
 import time
 import traceback
 from pathlib import Path
@@ -88,7 +90,7 @@ def heartbeat(status: str = "ok", extra: dict | None = None) -> None:
         "id": WORKER_ID,
         "last_seen": dt.datetime.now(dt.timezone.utc).isoformat(),
         "status": status,
-        "info": {"whisper": WHISPER_MODEL, "providers": PROVIDERS, **(extra or {})},
+        "info": {"whisper": WHISPER_MODEL, "providers": PROVIDERS, "storage": dict(storage_keeper.status), **(extra or {})},
     }
     rest("POST", "interpret_worker", json=body, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
 
@@ -541,6 +543,9 @@ def main() -> int:
     stop = threading.Event()
     threading.Thread(target=heartbeat_loop, args=(stop,), daemon=True).start()
     threading.Thread(target=audio_sync_loop, args=(stop,), daemon=True).start()
+    # クラウドの空きの見張り（空き 10% 未満で古いファイルを PC に退避してから消す）
+    keeper = storage_keeper.Keeper(SUPABASE_URL, SERVICE_KEY, BUCKET, AUDIO_DIR.parent / "cloud-archive", log)
+    threading.Thread(target=storage_keeper.keeper_loop, args=(keeper, stop), daemon=True).start()
     # 起動時に、最近の受付から持ち主を知っておく（録音の取り寄せ用）
     try:
         for row in rest("GET", "interpret_jobs?select=owner_id&order=created_at.desc&limit=20").json():
