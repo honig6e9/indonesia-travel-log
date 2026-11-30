@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../../app/context';
-import { AudioPlayer, Field, Sheet, VisibilitySelect, useDraft } from '../../components/ui';
+import { AudioPlayer, Field, Sheet, Thumb, VisibilitySelect, useDraft } from '../../components/ui';
+import { PhotoButton } from '../media/PhotoButton';
+import { addLink } from '../media/mediaRepo';
+import { speechRecognitionAvailable, startLiveRecognition, type LiveRecognition } from '../interpret/interpretRepo';
 import { alive } from '../../db/repo';
-import type { AudioClip, ChecklistItem } from '../../db/types';
+import type { AudioClip, ChecklistItem, Media } from '../../db/types';
 import { TYPE_TEXT } from '../checklist/checklistRepo';
 import { byPlanned } from '../checklist/period';
 import { LocationField } from '../../components/LocationField';
@@ -11,13 +14,49 @@ import { EVIDENCE_LABEL, type EvidenceType, type Note } from '../../db/types';
 import { parseTags } from '../../lib/format';
 import { blankNote, deleteNote, linkedItemIds, NOTE_CATEGORIES, saveNoteWithLinks } from './notesRepo';
 
-export function NoteSheet(props: { note?: Note; date: string; onClose: () => void; linkTo?: string | null }) {
+export function NoteSheet(props: { note?: Note; date: string; onClose: () => void; linkTo?: string | null; linkMediaId?: string | null }) {
   const { ctx, db, trip, toast } = useApp();
   const initial = props.note ?? blankNote(trip.id, props.date);
   const [n, setN, clearDraft, restored] = useDraft<Note>(`note:${props.note?.id ?? 'new:' + props.date}`, initial);
   const [tags, setTags] = useState(n.tags.join(' '));
   const [saving, setSaving] = useState(false);
   const update = (patch: Partial<Note>) => setN({ ...n, ...patch });
+  // 音声入力：話した言葉を本文の末尾に足す
+  const [dictating, setDictating] = useState<'ja' | 'id' | null>(null);
+  const [liveDict, setLiveDict] = useState('');
+  const dictation = useRef<LiveRecognition | null>(null);
+  // 話している間にほかの欄を変えても消さないよう、最新の内容に足す
+  const latest = useRef(n);
+  latest.current = n;
+  const dictate = (lang: 'ja' | 'id') => {
+    let done = false;
+    const finish = async (r: LiveRecognition) => {
+      if (done) return '';
+      done = true;
+      const t = (await r.stop()).trim();
+      setDictating(null);
+      setLiveDict('');
+      dictation.current = null;
+      const cur = latest.current;
+      if (t) setN({ ...cur, body: (cur.body ? cur.body.trimEnd() + '\n' : '') + t });
+      return t;
+    };
+    const r = startLiveRecognition(
+      lang,
+      (text) => setLiveDict(text),
+      // 音声認識が自然に終わったときも、聞き取った文字を本文に入れる
+      () => void (dictation.current && finish(r!)),
+    );
+    if (!r) return toast('この端末では音声入力が使えません。キーボードのマイクを使ってください', { kind: 'error' });
+    dictation.current = { ...r, stop: () => finish(r) };
+    setDictating(lang);
+  };
+  // このメモに付けた写真
+  const photos =
+    useLiveQuery(async () => {
+      const links = alive(await db.links.where('targetId').equals(n.id).toArray()).filter((l) => l.sourceType === 'media');
+      return alive((await db.media.bulkGet(links.map((l) => l.sourceId))).filter((m): m is Media => !!m));
+    }, [db, n.id]) ?? [];
   // 結ぶ項目（やること・食べたいもの・行きたい場所）
   const [itemIds, setItemIds] = useState<string[] | null>(props.note ? null : props.linkTo ? [props.linkTo] : []);
   useEffect(() => {
@@ -42,6 +81,8 @@ export function NoteSheet(props: { note?: Note; date: string; onClose: () => voi
     setSaving(true);
     try {
       await saveNoteWithLinks(ctx, { ...n, tags: parseTags(tags) }, itemIds ?? (props.note ? await linkedItemIds(db, props.note.id) : []));
+      // 写真の画面から書いたメモは、その写真と結ぶ
+      if (props.linkMediaId && !photos.some((p) => p.id === props.linkMediaId)) await addLink(ctx, n.tripId, 'media', props.linkMediaId, 'note', n.id);
       clearDraft();
       toast('メモを端末に保存しました');
       props.onClose();
@@ -91,6 +132,20 @@ export function NoteSheet(props: { note?: Note; date: string; onClose: () => voi
       {restored && <p className="notice">前回の入力途中の内容を復元しました。</p>}
       <Field label="本文">
         <textarea autoFocus rows={4} value={n.body} onChange={(e) => update({ body: e.target.value })} placeholder="1行でも保存できます" />
+        <div className="actions">
+          {(['ja', 'id'] as const).map((lang) =>
+            dictating === lang ? (
+              <button key={lang} type="button" className="btn small rec stop" onClick={() => dictation.current?.stop()}>
+                ■ 止める
+              </button>
+            ) : (
+              <button key={lang} type="button" className="btn small" disabled={!!dictating || !speechRecognitionAvailable()} onClick={() => dictate(lang)}>
+                🎤 {lang === 'ja' ? '日本語' : 'Indonesia'}
+              </button>
+            ),
+          )}
+          {dictating && liveDict && <span className="muted small">{liveDict}</span>}
+        </div>
       </Field>
       <Field label="カテゴリ">
         <div className="chips">
@@ -114,8 +169,19 @@ export function NoteSheet(props: { note?: Note; date: string; onClose: () => voi
         <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="例：物価 KRL 記事ネタ" />
       </Field>
       <LocationField value={n.location} onChange={(location) => update({ location })} />
+      <Field label="写真">
+        <div className="thumbs">
+          {photos.map((m) => (
+            <Thumb key={m.id} blobId={m.blobId} thumbId={m.thumbnailBlobId} alt={m.caption || '写真'} />
+          ))}
+        </div>
+        <PhotoButton date={n.localDate} linkTo={{ type: 'note', id: n.id }} label="📷 写真を付ける" className="btn small" />
+      </Field>
       {voices.map((v) => (
-        <AudioPlayer key={v.id} blobId={v.blobId} durationMs={v.durationMs} label="🎤 音声メモ" />
+        <div key={v.id}>
+          <AudioPlayer blobId={v.blobId} durationMs={v.durationMs} label="🎤 音声メモ" />
+          {v.transcript && <p className="small transcript">📝 {v.transcript}</p>}
+        </div>
       ))}
       <Field label="記録対象日">
         <input type="date" value={n.localDate} onChange={(e) => e.target.value && update({ localDate: e.target.value })} />

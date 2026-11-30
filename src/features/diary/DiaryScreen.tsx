@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../../app/context';
 import { navigate, setNavigationGuard } from '../../app/router';
+import { requestClipTranscription } from '../inbox/inboxTranslate';
 import { AudioPlayer, Field, Sheet, VisibilitySelect } from '../../components/ui';
 import { getSetting, setSetting } from '../../db/db';
 import type { AudioClip, RecordingDraft } from '../../db/types';
@@ -135,7 +136,9 @@ export function DiaryScreen(props: { initialQuestion: string | null }) {
         return;
       }
       try {
-        await saveClip(ctx, { tripId: trip.id, localDate: date, questionId, blob, mimeType, ext, durationMs });
+        const clip = await saveClip(ctx, { tripId: trip.id, localDate: date, questionId, blob, mimeType, ext, durationMs });
+        // 家の PC で文字にする（ログインしていれば、つながりしだい送る）
+        if (ctx.ownerId) void requestClipTranscription(db, clip, blob).then(() => window.dispatchEvent(new Event('itl-inbox-translate')));
         await db.drafts.delete(draftId).catch(() => undefined);
         draftIdRef.current = null;
         setRec('saved');
@@ -197,6 +200,17 @@ export function DiaryScreen(props: { initialQuestion: string | null }) {
   const q = qid === FREE ? null : questions[idx];
   const clips = qid === FREE ? (diary?.freeClips ?? []) : q ? (diary?.clipsByQuestion.get(q.questionId) ?? []) : [];
   const answer = q ? diary?.answers.get(q.questionId) : undefined;
+  // 録音中に「次へ」を押したら、止めて保存してから次へ進む
+  const pendingGo = useRef<number | null>(null);
+  useEffect(() => {
+    if (pendingGo.current === null) return;
+    if (rec === 'saved') {
+      const i = pendingGo.current;
+      pendingGo.current = null;
+      go(i);
+    } else if (rec === 'failed') pendingGo.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rec]);
   const go = (i: number) => {
     if (busy) return;
     setRec('idle');
@@ -247,6 +261,7 @@ export function DiaryScreen(props: { initialQuestion: string | null }) {
           {clips.map((c, i) => (
             <div key={c.id} className="clip">
               <AudioPlayer blobId={c.blobId} durationMs={c.durationMs} label={`録音${i + 1}（${formatDuration(c.durationMs)}）${c.interrupted ? '・中断から回復' : ''}`} />
+              {c.transcript && <p className="small transcript">📝 {c.transcript}</p>}
               <div className="clip-actions">
                 <button className="btn small ghost" disabled={busy} onClick={() => { setReplaceTarget(c); void start(); }}>
                   録り直し
@@ -319,8 +334,17 @@ export function DiaryScreen(props: { initialQuestion: string | null }) {
               {diary.skippedIds.has(q.questionId) ? 'スキップ解除' : 'スキップ'}
             </button>
           )}
-          <button className="btn small" disabled={busy || qid === FREE} onClick={() => go(idx + 1)}>
-            {busy ? '録音中は移動不可' : '次へ'}
+          <button
+            className="btn small"
+            disabled={rec === 'starting' || rec === 'saving' || qid === FREE}
+            onClick={() => {
+              if (rec === 'recording') {
+                pendingGo.current = idx + 1;
+                stop();
+              } else go(idx + 1);
+            }}
+          >
+            {rec === 'recording' ? '保存して次へ' : rec === 'saving' ? '保存中…' : '次へ'}
           </button>
           <button className="btn small ghost" disabled={busy} onClick={() => setListOpen(true)}>質問一覧</button>
         </div>

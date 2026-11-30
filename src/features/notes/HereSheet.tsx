@@ -9,6 +9,7 @@ import { newId } from '../../lib/ids';
 import { extForMime, micErrorMessage, openMic, pickAudioFormat, recordingSupported } from '../diary/recorder';
 import { saveClip } from '../diary/diaryRepo';
 import { blankNote, NOTE_CATEGORIES } from './notesRepo';
+import { requestClipTranscription } from '../inbox/inboxTranslate';
 
 const MAX_VOICE_MS = 3 * 60_000;
 
@@ -111,6 +112,7 @@ export function HereSheet(props: { onClose: () => void }) {
       await transact(ctx, (w) => w.put('note', note));
       if (voice) {
         const clip = await saveClip(ctx, { tripId: trip.id, localDate: today, questionId: null, blob: voice.blob, mimeType: voice.mimeType, ext: voice.ext, durationMs: voice.durationMs });
+        if (ctx.ownerId) void requestClipTranscription(ctx.db, clip, voice.blob).then(() => window.dispatchEvent(new Event('itl-inbox-translate')));
         await transact(ctx, (w) =>
           w.put('link', { id: newId(), tripId: trip.id, sourceType: 'audioClip', sourceId: clip.id, targetType: 'note', targetId: note.id, createdAt: '', updatedAt: '' }),
         );

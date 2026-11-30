@@ -3,7 +3,7 @@ import { alive, transact, type Ctx } from '../../db/repo';
 import type { Note } from '../../db/types';
 import { newId } from '../../lib/ids';
 
-export const NOTE_CATEGORIES = ['生活', '物価', '交流', '外国人材', '観光・移動', '語学', '自分の変化', '記事ネタ', 'その他'];
+export const NOTE_CATEGORIES = ['生活', '物価', '交流', '外国人材', '観光・移動', '語学', '自分の変化', '記事ネタ', '機能追加', 'その他'];
 
 export function blankNote(tripId: string, localDate: string): Note {
   return {

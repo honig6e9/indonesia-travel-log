@@ -104,3 +104,22 @@ describe('ほかの端末の履歴の取り込み', () => {
     expect((await db.interpretations.get('j2'))?.inboxId).toBeUndefined();
   });
 });
+
+describe('録音の文字起こし', () => {
+  it('届いた文字起こしを録音に入れ、通訳の履歴には出さない依頼として扱う', async () => {
+    const { createTrip } = await import('../features/daily/tripRepo');
+    const { saveClip } = await import('../features/diary/diaryRepo');
+    const { requestClipTranscription, processInboxTranslations } = await import('../features/inbox/inboxTranslate');
+    const ctx = { db, ownerId: null };
+    const trip = await createTrip(ctx);
+    const blob = new Blob(['a']);
+    const clip = await saveClip(ctx, { tripId: trip.id, localDate: '2026-12-01', questionId: 'q01', blob, mimeType: 'audio/webm', ext: 'webm', durationMs: 1000 });
+    await requestClipTranscription(db, clip, blob);
+    const job = (await db.interpretations.toArray()).find((i) => i.clipId === clip.id)!;
+    expect(job.mode).toBe('ja-id');
+    await db.interpretations.update(job.id, { status: 'done', sourceText: '今日は市場に行った' });
+    expect(await processInboxTranslations(ctx, null, null, 'dev')).toBe(1);
+    expect((await db.audioClips.get(clip.id))?.transcript).toBe('今日は市場に行った');
+    expect(await processInboxTranslations(ctx, null, null, 'dev')).toBe(0);
+  });
+});

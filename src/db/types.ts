@@ -80,6 +80,8 @@ export interface AudioClip extends BaseRecord {
   sha256: string;
   interrupted: boolean;
   sortOrder: number;
+  /** 家の PC で文字にした内容 */
+  transcript?: string | null;
 }
 
 export type ChecklistType = 'task' | 'food' | 'place';
@@ -399,4 +401,6 @@ export interface Interpretation {
   inboxId?: string | null;
   /** 訳を未整理ボックスに入れ終えた */
   inboxDone?: boolean | null;
+  /** 日記・音声メモの録音を文字にする依頼（その録音の ID） */
+  clipId?: string | null;
 }
