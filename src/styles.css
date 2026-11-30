@@ -401,3 +401,5 @@ p { margin: 6px 0; }
 .row-meta { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .segmented button { white-space: nowrap; padding: 0 4px; }
 .transcript { margin: 2px 0 8px; white-space: pre-wrap; color: var(--muted); }
+.feature-note { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.badge.danger { background: var(--danger); color: #fff; }

@@ -5,6 +5,7 @@ import { SyncSection } from '../sync/SyncSection';
 import { BackupSection, RestoreSection } from './BackupSection';
 import { ExportSection } from '../export/ExportSection';
 import { StorageSection, TemplatesSection, TripSection } from './TripSections';
+import { FeatureSection } from './FeatureSection';
 
 const SECTIONS: [string, string][] = [
   ['account', 'アカウント・端末'],
@@ -15,6 +16,7 @@ const SECTIONS: [string, string][] = [
   ['trip', '旅行期間・レート'],
   ['templates', '質問テンプレート'],
   ['storage', '保存状況・容量'],
+  ['feature', '機能追加（家の PC で自動実装）'],
 ];
 
 export function SettingsScreen(props: { section: string | null }) {
@@ -55,6 +57,7 @@ export function SettingsScreen(props: { section: string | null }) {
       {s === 'trip' && <TripSection />}
       {s === 'templates' && <TemplatesSection />}
       {s === 'storage' && <StorageSection />}
+      {s === 'feature' && <FeatureSection />}
     </div>
   );
 }

@@ -22,6 +22,7 @@ import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
+import feature_agent
 import storage_keeper
 import time
 import traceback
@@ -546,6 +547,9 @@ def main() -> int:
     # クラウドの空きの見張り（空き 10% 未満で古いファイルを PC に退避してから消す）
     keeper = storage_keeper.Keeper(SUPABASE_URL, SERVICE_KEY, BUCKET, AUDIO_DIR.parent / "cloud-archive", log)
     threading.Thread(target=storage_keeper.keeper_loop, args=(keeper, stop), daemon=True).start()
+    # 機能追加の依頼（アプリの設定から）を Claude Code で実装し、検査が通れば配信する
+    if os.environ.get("FEATURE_AGENT", "1") == "1":
+        threading.Thread(target=feature_agent.agent_loop, args=(feature_agent.Agent(SUPABASE_URL, SERVICE_KEY, log), stop), daemon=True).start()
     # 起動時に、最近の受付から持ち主を知っておく（録音の取り寄せ用）
     try:
         for row in rest("GET", "interpret_jobs?select=owner_id&order=created_at.desc&limit=20").json():

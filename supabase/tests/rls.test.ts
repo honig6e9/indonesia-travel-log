@@ -206,4 +206,16 @@ describe('Supabase migration: RLS と sync_push', () => {
     const hb = await asRole(pg, 'authenticated', A, async (q) => (await q.query('select id from public.interpret_worker')).rows);
     expect(hb).toHaveLength(1);
   });
+  it('機能追加の依頼：本人だけが受付中として出せて読め、状態は書き換えられない', async () => {
+    const id = '88888888-8888-4888-8888-888888888888';
+    await asRole(pg, 'authenticated', A, (q) => q.query(`insert into public.feature_requests (id, owner_id, title, body) values ($1, $2, 'ボタン', '設定にボタンを足す')`, [id, A]));
+    const a = await asRole(pg, 'authenticated', A, async (q) => (await q.query<{ status: string }>('select status from public.feature_requests')).rows);
+    expect(a).toEqual([{ status: 'queued' }]);
+    expect(await asRole(pg, 'authenticated', B, async (q) => (await q.query('select * from public.feature_requests')).rows)).toHaveLength(0);
+    // 他人として出す・最初から完了として出す・あとから書き換えるのはできない
+    await expect(asRole(pg, 'authenticated', B, (q) => q.query(`insert into public.feature_requests (id, owner_id, title, body) values ($1, $2, 'x', 'y')`, ['99999999-9999-4999-8999-999999999999', A]))).rejects.toThrow(/row-level security/);
+    await expect(asRole(pg, 'authenticated', A, (q) => q.query(`insert into public.feature_requests (id, owner_id, title, body, status) values ($1, $2, 'x', 'y', 'done')`, ['99999999-9999-4999-8999-999999999990', A]))).rejects.toThrow(/row-level security/);
+    await expect(asRole(pg, 'authenticated', A, (q) => q.query(`update public.feature_requests set status = 'done'`))).rejects.toThrow(/permission denied/);
+    await expect(asRole(pg, 'anon', null, (q) => q.query('select * from public.feature_requests'))).rejects.toThrow(/permission denied/);
+  });
 });
