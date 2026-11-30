@@ -100,6 +100,14 @@ export function TodayScreen() {
     <div className="screen">
       <DateHeader />
       <SyncStatusLine />
+      <section className="card quick-card">
+        <div className="quick">
+            <button className="btn" onClick={() => setSheet({ kind: 'note' })}>📝 メモ</button>
+            <PhotoButton date={date} />
+            <button className="btn" onClick={() => setSheet({ kind: 'expense' })}>💰 支出</button>
+            <button className="btn" onClick={openHere}>📍 現在地</button>
+        </div>
+      </section>
       {drafts > 0 && (
         <button className="banner warn" onClick={() => navigate('diary')}>
           ⚠ 中断された録音が {drafts} 件あります。確認する →
@@ -175,13 +183,8 @@ export function TodayScreen() {
         </div>
       </section>
 
-      <section className="card">
-        <div className="quick">
-          <button className="btn" onClick={() => setSheet({ kind: 'note' })}>📝 メモ</button>
-          <PhotoButton date={date} />
-          <button className="btn" onClick={() => setSheet({ kind: 'expense' })}>💰 支出</button>
-          <button className="btn" onClick={openHere}>📍 現在地</button>
-        </div>
+      <section className="card" hidden={notes.length + media.length + expenses.length === 0}>
+        <h2>今日の記録</h2>
         {notes.length > 0 && (
           <ul className="list">
             {notes.map((n) => (

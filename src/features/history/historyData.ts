@@ -179,7 +179,7 @@ export function locationHistory(d: TripData, localDateOf: (iso: string) => strin
     if (!localDate) continue;
     push({ key: 'i:' + i.id, at, localDate, kind: i.type === 'place' ? 'place' : i.type === 'food' ? 'food' : 'task', label: i.title, location: i.location, go: `item/${i.id}` });
   }
-  return out.sort((a, b) => (a.localDate !== b.localDate ? (a.localDate < b.localDate ? 1 : -1) : (a.at ?? '￿').localeCompare(b.at ?? '￿')));
+  return out.sort((a, b) => (a.localDate !== b.localDate ? (a.localDate < b.localDate ? 1 : -1) : (b.at ?? '').localeCompare(a.at ?? '')));
 }
 
 /** その日の地点を時刻の順にたどる Google マップの経路（地点は 10 個まで） */

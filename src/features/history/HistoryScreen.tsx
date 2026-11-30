@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { alive } from '../../db/repo';
+import type { Note } from '../../db/types';
+import { NoteSheet } from '../notes/NoteSheet';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../../app/context';
 import { navigate } from '../../app/router';
@@ -9,7 +12,7 @@ import { convertIdr, totalsByCurrency } from '../expenses/expenseRepo';
 import { RATING_LABELS } from '../daily/RatingsCard';
 import { allTags, loadTripData, locationHistory, routeUrl, search, summarizeDays, type LocationEntry, type TripData } from './historyData';
 
-type Tab = 'days' | 'places' | 'search' | 'stats';
+type Tab = 'days' | 'notes' | 'places' | 'search' | 'stats';
 
 export function HistoryScreen() {
   const { db, trip } = useApp();
@@ -19,11 +22,59 @@ export function HistoryScreen() {
     <div className="screen">
       <div className="segmented">
         <button className={tab === 'days' ? 'on' : ''} onClick={() => setTab('days')}>日付</button>
+        <button className={tab === 'notes' ? 'on' : ''} onClick={() => setTab('notes')}>📝 メモ</button>
         <button className={tab === 'places' ? 'on' : ''} onClick={() => setTab('places')}>📍 位置</button>
         <button className={tab === 'search' ? 'on' : ''} onClick={() => setTab('search')}>検索</button>
         <button className={tab === 'stats' ? 'on' : ''} onClick={() => setTab('stats')}>集計</button>
       </div>
-      {!data ? <p>読み込み中…</p> : tab === 'days' ? <Days data={data} /> : tab === 'places' ? <Places data={data} /> : tab === 'search' ? <Search data={data} /> : <Stats data={data} />}
+      {!data ? <p>読み込み中…</p> : tab === 'days' ? <Days data={data} /> : tab === 'places' ? <Places data={data} /> : tab === 'notes' ? <Notes data={data} /> : tab === 'search' ? <Search data={data} /> : <Stats data={data} />}
+    </div>
+  );
+}
+
+/** メモの履歴：すべてのメモを新しい順に。結んだやること・場所・音声メモの印も出す */
+function Notes({ data }: { data: TripData }) {
+  const { db, trip } = useApp();
+  const [open, setOpen] = useState<Note | null>(null);
+  const [q, setQ] = useState('');
+  const rel = useLiveQuery(async () => {
+    const links = alive(await db.links.where('tripId').equals(trip.id).toArray());
+    const items = new Map(data.items.map((i) => [i.id, i.title]));
+    const toItems = new Map<string, string[]>();
+    const voices = new Set<string>();
+    for (const l of links) {
+      if (l.sourceType === 'note' && l.targetType === 'checklistItem' && items.has(l.targetId)) toItems.set(l.sourceId, [...(toItems.get(l.sourceId) ?? []), items.get(l.targetId)!]);
+      if (l.sourceType === 'audioClip' && l.targetType === 'note') voices.add(l.targetId);
+    }
+    return { toItems, voices };
+  }, [db, trip.id, data]);
+  const ql = q.trim().toLowerCase();
+  const notes = [...data.notes]
+    .filter((n) => !ql || [n.body, n.category, n.tags.join(' ')].some((s) => s.toLowerCase().includes(ql)))
+    .sort((a, b) => (b.createdAt || b.localDate).localeCompare(a.createdAt || a.localDate));
+  return (
+    <div>
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="メモを探す" aria-label="メモを探す" />
+      {notes.length === 0 ? (
+        <Empty>メモはまだありません。</Empty>
+      ) : (
+        <ul className="list">
+          {notes.map((n) => (
+            <li key={n.id}>
+              <button className="row-btn" onClick={() => setOpen(n)}>
+                <span className="muted small">
+                  {shortDate(n.localDate)} {n.createdAt ? timeIn(trip.timeZone, n.createdAt) : ''} {n.category}
+                  {n.location && ' 📍'}
+                  {rel?.voices.has(n.id) && ' 🎤'}
+                </span>
+                <span className="clamp">{n.body}</span>
+                {rel?.toItems.get(n.id)?.length ? <span className="muted small">☑ {rel.toItems.get(n.id)!.join('、')}</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && <NoteSheet note={open} date={open.localDate} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -45,7 +96,7 @@ function Places({ data }: { data: TripData }) {
     <div className="places">
       {days.map(([date, list]) => {
         const dl = dayLabel(date, trip.startDate, trip.endDate);
-        const route = routeUrl(list);
+        const route = routeUrl([...list].reverse()); // 地図は時刻の順にたどる
         return (
           <section key={date} className="card">
             <div className="card-head">

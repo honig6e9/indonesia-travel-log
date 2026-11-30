@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../../app/context';
 import { AudioPlayer, Field, Sheet, VisibilitySelect, useDraft } from '../../components/ui';
@@ -52,10 +52,21 @@ export function NoteSheet(props: { note?: Note; date: string; onClose: () => voi
     }
   };
 
+  // 閉じるときに自動で保存する（変えていなければ保存し直さない。本文が空の新しいメモは保存しない）
+  const snapshot = useRef<string | null>(null);
+  const current = JSON.stringify([n, tags, itemIds]);
+  if (snapshot.current === null && (itemIds !== null || !props.note)) snapshot.current = current;
+  const closeWithSave = async () => {
+    if (saving) return;
+    if (n.body.trim() && current !== snapshot.current) return save();
+    if (!props.note) clearDraft();
+    props.onClose();
+  };
+
   return (
     <Sheet
       title={props.note ? 'メモを編集' : `メモ（${n.localDate}）`}
-      onClose={props.onClose}
+      onClose={() => void closeWithSave()}
       footer={
         <>
           {props.note && (

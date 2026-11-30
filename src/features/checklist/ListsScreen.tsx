@@ -7,7 +7,7 @@ import { recordVisitLocation } from './visitLocation';
 import type { ChecklistItem, ChecklistType } from '../../db/types';
 import { percent } from '../../lib/format';
 import { CheckRow } from '../daily/TodayScreen';
-import { addItems, listItems, parseBulk, parseImportFile, progress, SAMPLE_FOODS, SAMPLE_TASKS, setItemStatus, TYPE_TEXT, type ImportItem } from './checklistRepo';
+import { addItems, FOOD_TASK_CATEGORY, listItems, parseBulk, parseImportFile, progress, SAMPLE_FOODS, SAMPLE_TASKS, setItemStatus, TASK_CATEGORIES, TYPE_TEXT, type ImportItem } from './checklistRepo';
 import { pendingInboxCount } from '../inbox/inboxRepo';
 import { ImportSheet } from './ImportSheet';
 import { byPlanned, isOverdue, isPlannedOn } from './period';
@@ -20,7 +20,14 @@ export function ListsScreen(props: { type: ChecklistType }) {
   const { db, ctx, trip, date, toast, today } = useApp();
   const type = props.type;
   const params = new URLSearchParams(location.hash.split('?')[1] ?? '');
-  const itemsQ = useLiveQuery(() => listItems(db, trip.id, type), [db, trip.id, type]);
+  const [catF, setCatF] = useState('');
+  // 分類「食べたいもの」のやることは食べたいものリストにも並べる。やることを「食べたいもの」で絞ると食べたいものも並べる
+  const itemsQ = useLiveQuery(async () => {
+    const own = await listItems(db, trip.id, type);
+    if (type === 'food') return [...own, ...(await listItems(db, trip.id, 'task')).filter((i) => i.category === FOOD_TASK_CATEGORY)];
+    if (type === 'task' && catF === FOOD_TASK_CATEGORY) return [...own, ...(await listItems(db, trip.id, 'food'))];
+    return own;
+  }, [db, trip.id, type, catF]);
   const items = useMemo(() => itemsQ ?? [], [itemsQ]);
   const inboxCount = useLiveQuery(() => pendingInboxCount(db, trip.id), [db, trip.id]) ?? 0;
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -57,6 +64,7 @@ export function ListsScreen(props: { type: ChecklistType }) {
         (dateF === 'planned' && !!i.plannedDate) ||
         (dateF === 'unplanned' && !i.plannedDate)) &&
       (!area || i.area === area) &&
+      (!catF || i.category === catF || (catF === FOOD_TASK_CATEGORY && i.type === 'food')) &&
       (!prio || i.priority === prio) &&
       (!q || [i.title, i.localName, i.area, i.note].some((s) => s?.toLowerCase().includes(q.toLowerCase()))),
   );
@@ -186,6 +194,14 @@ export function ListsScreen(props: { type: ChecklistType }) {
             <option value="planned">予定あり</option>
             <option value="unplanned">予定なし</option>
           </select>
+          {type === 'task' && (
+            <select value={catF} onChange={(e) => setCatF(e.target.value)} aria-label="分類">
+              <option value="">分類：すべて</option>
+              {TASK_CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          )}
           <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="エリア">
             <option value="">エリア：すべて</option>
             {areas.map((a) => (

@@ -150,9 +150,9 @@ function watchSilence(stream: MediaStream, onSilence: () => void): () => void {
   return stop;
 }
 /** 国旗（絵文字の国旗が出ない端末でも同じに見えるよう、図で描く） */
-function Flag({ lang }: { lang: 'ja' | 'id' }) {
+function Flag({ lang, small }: { lang: 'ja' | 'id'; small?: boolean }) {
   return (
-    <svg className="mic-flag" viewBox="0 0 30 20" aria-hidden>
+    <svg className={small ? 'row-flag' : 'mic-flag'} viewBox="0 0 30 20" aria-label={lang === 'ja' ? '日本語' : 'インドネシア語'}>
       {lang === 'ja' ? (
         <>
           <rect width="30" height="20" fill="#fff" />
@@ -343,6 +343,7 @@ export function InterpretScreen() {
 
   const enqueue = async (it: Interpretation, opts: { fresh?: boolean } = {}) => {
     if (!it.speaker) it = { ...it, speaker: speakerRef.current };
+    if (!it.input) it = { ...it, input: 'voice' }; // 手入力は呼ぶ側で text を付ける
     // 過去に同じ文を訳していれば、その訳を使う（通信も家の PC も要らない）。「訳し直す」のときは使わない
     const text = it.inputText?.trim();
     if (text && !opts.fresh) {
@@ -576,7 +577,7 @@ export function InterpretScreen() {
     // 手入力は文の言語で向きを決める：インドネシア語なら相手の文として日本語訳を、日本語なら自分の文としてインドネシア語訳を出す
     const lang = guessLang(t);
     speakerRef.current = lang === 'id' ? 'them' : 'me';
-    await enqueue({ id: newId(), createdAt: new Date().toISOString(), mode: lang === 'id' ? 'id-ja' : 'ja-id', inputText: t, sourceText: t, status: 'local', via: 'pc' });
+    await enqueue({ id: newId(), createdAt: new Date().toISOString(), mode: lang === 'id' ? 'id-ja' : 'ja-id', inputText: t, sourceText: t, status: 'local', via: 'pc', input: 'text' });
   };
 
   // 全画面は、履歴の最新の内容（速い訳 → 高精度の訳の差し替え）を映す
@@ -676,8 +677,9 @@ export function InterpretScreen() {
                 {it.favorite ? '★' : '☆'}
               </button>
               <button className="row-btn interp-row" onClick={() => (it.targetText ? openBig(it) : setCurrentId(it.id))}>
-                <span className="small muted">
-                  {new Date(it.createdAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}　{statusLabel(it)}
+                <span className="small muted row-meta">
+                  <Flag lang={srcLangOf(it)} small />
+                  {it.input === 'text' ? '⌨' : '🎤'} {new Date(it.createdAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}　{statusLabel(it)}
                 </span>
                 <span>{it.sourceText ?? (it.audio || it.audioPath ? '（音声）' : '')}</span>
                 {it.targetText && <strong>{it.targetText}</strong>}
@@ -714,6 +716,7 @@ export function InterpretScreen() {
                 sourceText: liveBig.sourceText ?? '',
                 status: 'local',
                 via: 'pc',
+                input: liveBig.input ?? 'voice',
               },
               { fresh: true },
             )
@@ -728,6 +731,7 @@ export function InterpretScreen() {
               sourceText: text,
               status: 'local',
               via: 'pc',
+              input: 'text',
             })
           }
           reply={{
@@ -744,6 +748,14 @@ export function InterpretScreen() {
       )}
     </div>
   );
+}
+
+/** 話した・入力した言語 */
+function srcLangOf(it: Interpretation): 'ja' | 'id' {
+  if (it.sourceLang === 'ja' || it.sourceLang === 'id') return it.sourceLang;
+  if (it.mode === 'ja-id') return 'ja';
+  if (it.mode === 'id-ja') return 'id';
+  return guessLang(it.sourceText ?? it.inputText ?? '');
 }
 
 function statusLabel(it: Interpretation) {

@@ -393,6 +393,8 @@ export interface Interpretation {
   manual?: boolean | null;
   /** 過去の同じ文の訳を使い回したときの元の ID */
   cachedFrom?: string | null;
+  /** 入力の方法：voice＝話した、text＝手入力 */
+  input?: 'voice' | 'text' | null;
   /** 未整理ボックスの原文を訳す依頼（通訳の履歴には出さない） */
   inboxId?: string | null;
   /** 訳を未整理ボックスに入れ終えた */

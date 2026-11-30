@@ -80,13 +80,13 @@ describe('位置の履歴', () => {
 
   it('場所のある記録だけを、新しい日から・日の中は時刻の順に並べ、実食と同じ場所の項目は 1 つにする', () => {
     const h = locationHistory(data, localDateOf);
-    expect(h.map((e) => e.key)).toEqual(['f:e1', 'x:x1', 'i:i2', 'n:n2', 'n:n1']);
-    expect(h[0].label).toBe('Soto');
+    expect(h.map((e) => e.key)).toEqual(['i:i2', 'x:x1', 'f:e1', 'n:n1', 'n:n2']);
+    expect(h.find((e) => e.key === 'f:e1')?.label).toBe('Soto');
     expect(h.find((e) => e.key === 'n:n1')?.label).toBe('モナス');
   });
 
   it('その日の地点を時刻の順にたどる地図の経路を作る', () => {
-    const day = locationHistory(data, localDateOf).filter((e) => e.localDate === '2026-12-01');
+    const day = locationHistory(data, localDateOf).filter((e) => e.localDate === '2026-12-01').reverse();
     expect(routeUrl(day)).toBe('https://www.google.com/maps/dir/-6.2,106.8/-6.175392,106.827153');
     expect(routeUrl(day.slice(0, 1))).toBe('https://www.google.com/maps/search/?api=1&query=-6.2,106.8');
     expect(routeUrl([])).toBeNull();

@@ -397,3 +397,6 @@ p { margin: 6px 0; }
 .link-list { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 4px; }
 .link-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .link-list a { overflow-wrap: anywhere; }
+.row-flag { width: 21px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
+.row-meta { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.segmented button { white-space: nowrap; padding: 0 4px; }

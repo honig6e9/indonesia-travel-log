@@ -4,7 +4,9 @@ import { safeHttpUrl } from '../../lib/url';
 import type { ChecklistItem, ChecklistType, Currency, Expense, FoodExperience, Priority } from '../../db/types';
 import { experienceExpenseId, firstExperienceId, newId } from '../../lib/ids';
 
-export const TASK_CATEGORIES = ['観光', '生活', '買い物', '交流', '調査', 'その他'];
+export const TASK_CATEGORIES = ['観光', '生活', '買い物', '交流', '調査', '食べたいもの', 'その他'];
+/** この分類のやることは、食べたいものリストにも並べる */
+export const FOOD_TASK_CATEGORY = '食べたいもの';
 export const FOOD_CATEGORIES = ['料理', '飲み物', 'おやつ', 'その他'];
 export const PLACE_CATEGORIES = ['観光地', '店・カフェ', '市場', '自然', '宗教施設', 'その他'];
 

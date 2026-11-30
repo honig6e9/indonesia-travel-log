@@ -20,10 +20,10 @@ export function todayIn(timeZone: string, now: Date = new Date()): string {
 }
 
 /** 指定タイムゾーンでの時刻 HH:mm */
-export function timeIn(timeZone: string, iso: string): string {
+/** 時刻の表示。スマホの時計と合うよう、端末のタイムゾーンで出す（timeZone は互換のため残す） */
+export function timeIn(_timeZone: string, iso: string): string {
   if (!iso || Number.isNaN(Date.parse(iso))) return '';
   return new Intl.DateTimeFormat('ja-JP', {
-    timeZone,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
