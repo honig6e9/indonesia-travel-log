@@ -5,6 +5,7 @@ import { Empty, Field } from '../../components/ui';
 import { alive } from '../../db/repo';
 import { newId } from '../../lib/ids';
 import { supabase } from '../../lib/supabase';
+import { canRetry, retryBody } from './feature';
 
 interface FeatureRequest {
   id: string;
@@ -78,7 +79,7 @@ export function FeatureSection() {
   return (
     <div>
       <p className="muted small">
-        家の PC の Claude Code が実装し、型検査・リント・テスト・ビルドがすべて通ったときだけ、自動でアプリに反映します。通らなければ何も変えず「失敗」と理由が出ます。PC が起動していて、Claude Code にログインしている必要があります。
+        家の PC の Claude Code が実装し、型検査・リント・テスト・ビルドがすべて通ったときだけ、自動でアプリに反映します。通らなければ何も変えず「失敗」と理由が出ます。失敗した依頼は「もう一度頼む」で、理由を添えて頼み直せます。PC が起動していて、Claude Code にログインしている必要があります。
       </p>
 
       <section className="card">
@@ -131,6 +132,11 @@ export function FeatureSection() {
                     <summary className="small">結果を見る</summary>
                     <p className="pre small">{r.result}</p>
                   </details>
+                )}
+                {canRetry(r, reqs) && (
+                  <button className="btn small" disabled={busy} onClick={() => void send(r.title, retryBody(r), r.note_id)}>
+                    もう一度頼む
+                  </button>
                 )}
               </li>
             ))}
