@@ -35,6 +35,17 @@
     --chip: #2e2a26;
   }
 }
+/* 設定「表示の色」で選んだ基調色（data-accent がないときは上の海の色） */
+:root[data-accent='sunset'] { --accent: #b5462f; --accent-text: #ffffff; }
+:root[data-accent='forest'] { --accent: #2f6b3a; --accent-text: #ffffff; }
+:root[data-accent='night'] { --accent: #6a4c9c; --accent-text: #ffffff; }
+:root[data-accent='flower'] { --accent: #a8336a; --accent-text: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  :root[data-accent='sunset'] { --accent: #e07a5f; --accent-text: #1b0e0a; }
+  :root[data-accent='forest'] { --accent: #7cc48f; --accent-text: #0b1a0f; }
+  :root[data-accent='night'] { --accent: #b49ae0; --accent-text: #1a1027; }
+  :root[data-accent='flower'] { --accent: #ee8fbf; --accent-text: #2a0c1a; }
+}
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transparent; }
