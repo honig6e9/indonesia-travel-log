@@ -7,6 +7,7 @@ import type { Interpretation } from '../../db/types';
 import { newId } from '../../lib/ids';
 import { formatDuration } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
+import { BIGCARD_SCALES, getBigcardScale, setBigcardScale, stepScale } from './bigcardSize';
 import { extForMime, micErrorMessage, openMic, pickAudioFormat, recordingSupported, requestWakeLock } from '../diary/recorder';
 import {
   WAIT_FALLBACK_MS,
@@ -1023,6 +1024,13 @@ function BigCard({
   const [details, setDetails] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  // 文字の大きさ（上限にかける倍率）。大きすぎて改行が増えるときに小さくできる
+  const [scale, setScaleState] = useState(getBigcardScale);
+  const changeScale = (delta: number) => {
+    const s = stepScale(scale, delta);
+    setBigcardScale(s);
+    setScaleState(s);
+  };
   const boxRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
   // 自分が話した文は相手（インドネシア語）向けに、相手が話した文は自分（日本語）向けに出す。
@@ -1038,8 +1046,8 @@ function BigCard({
     const box = boxRef.current;
     const el = textRef.current;
     if (!box || !el) return;
-    // 大きすぎると読みにくいので、上限は画面の短い辺の 12%（スマホで 45px 前後）
-    const cap = Math.max(28, Math.round(Math.min(window.innerWidth, window.innerHeight) * 0.12));
+    // 大きすぎると読みにくいので、上限は画面の短い辺の 12%（スマホで 45px 前後）に、選んだ倍率をかける
+    const cap = Math.max(16, Math.round(Math.max(28, Math.min(window.innerWidth, window.innerHeight) * 0.12) * scale));
     const largest = () => {
       let lo = 16;
       let hi = cap + 1;
@@ -1062,7 +1070,7 @@ function BigCard({
       else el.classList.remove('chunked');
     }
     el.style.fontSize = `${size}px`;
-  }, []);
+  }, [scale]);
 
   useLayoutEffect(() => {
     fit();
@@ -1247,6 +1255,12 @@ function BigCard({
           </button>
         )}
         <span className="bigcard-spacer" />
+        <button className="bigcard-icon bigcard-size" aria-label="文字を小さく" onClick={() => changeScale(-1)} disabled={scale === BIGCARD_SCALES[0]}>
+          A−
+        </button>
+        <button className="bigcard-icon bigcard-size" aria-label="文字を大きく" onClick={() => changeScale(1)} disabled={scale === BIGCARD_SCALES[BIGCARD_SCALES.length - 1]}>
+          A＋
+        </button>
         <button className="bigcard-copy" aria-label="聞き取った文をコピー" onClick={() => copy(item.sourceText, '聞き取り')} disabled={!item.sourceText}>
           📋元
         </button>
