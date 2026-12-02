@@ -7,6 +7,7 @@ import { ExportSection } from '../export/ExportSection';
 import { StorageSection, TemplatesSection, TripSection } from './TripSections';
 import { FeatureSection } from './FeatureSection';
 import { AccentSection } from './AccentSection';
+import { ProviderOrderSection } from './ProviderOrderSection';
 
 const SECTIONS: [string, string][] = [
   ['account', 'アカウント・端末'],
@@ -18,6 +19,7 @@ const SECTIONS: [string, string][] = [
   ['templates', '質問テンプレート'],
   ['storage', '保存状況・容量'],
   ['accent', '表示の色'],
+  ['interpret', '通訳の AI の順番'],
   ['feature', '機能追加（家の PC で自動実装）'],
 ];
 
@@ -60,6 +62,7 @@ export function SettingsScreen(props: { section: string | null }) {
       {s === 'templates' && <TemplatesSection />}
       {s === 'storage' && <StorageSection />}
       {s === 'accent' && <AccentSection />}
+      {s === 'interpret' && <ProviderOrderSection />}
       {s === 'feature' && <FeatureSection />}
     </div>
   );

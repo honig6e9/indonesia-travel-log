@@ -2,7 +2,7 @@
 
 Supabase の受付（interpret_jobs）を見張り、スマホから届いた音声を
   1. Whisper で文字にして、日本語かインドネシア語かを判別し、
-  2. Claude Code → Codex → Gemini CLI → ローカル LLM（Ollama）の順で訳し、
+  2. ローカル LLM（Ollama）で速く訳してから、アプリで選んだ順（既定は Codex → Gemini CLI → Claude Code）で訳し直し、
   3. 結果を Supabase に書き戻す。
 音声と結果はこの PC にも保存する（AUDIO_DIR）。
 
@@ -388,6 +388,47 @@ def via_ollama(prompt: str) -> dict:
 
 TRANSLATORS = {"claude": via_claude, "codex": via_codex, "gemini": via_gemini, "ollama": via_ollama}
 
+# 差し替えの順番（優先順位）。アプリの設定「通訳の AI の順番」で変えられる（Claude は既定で最下位）。
+# アプリは <持ち主>/_meta/interpret-providers-<時刻>.json に置くので、いちばん新しいものを使う。
+# PROVIDERS（.env）は、使う AI を選ぶだけに使う
+DEFAULT_ORDER = ["codex", "gemini", "claude"]
+ORDER_PREFIX = "interpret-providers-"
+ORDER_CACHE_SECONDS = 30
+_order_cache: dict[str, tuple[float, list[str]]] = {}
+
+
+def provider_order(owner: str | None) -> list[str]:
+    """持ち主が選んだ順番（読めなければ前回の順番か既定の順番）"""
+    if not owner:
+        return DEFAULT_ORDER
+    cached = _order_cache.get(owner)
+    if cached and cached[0] > time.time():
+        return cached[1]
+    order = cached[1] if cached else DEFAULT_ORDER
+    try:
+        r = requests.post(
+            f"{SUPABASE_URL}/storage/v1/object/list/{BUCKET}",
+            headers=HEADERS,
+            json={"prefix": f"{owner}/{storage_keeper.META_DIR}", "search": ORDER_PREFIX, "limit": 1, "sortBy": {"column": "name", "order": "desc"}},
+            timeout=10,
+        )
+        r.raise_for_status()
+        files = [f for f in r.json() if (f.get("name") or "").startswith(ORDER_PREFIX)]
+        if files:
+            data = json.loads(download_audio(f"{owner}/{storage_keeper.META_DIR}/{files[0]['name']}").decode("utf-8"))
+            got = [p for p in data.get("order") or [] if isinstance(p, str)]
+            order = got + [p for p in DEFAULT_ORDER if p not in got]
+    except Exception as e:
+        log("AI の順番を読めませんでした（前回の順番を使います）:", str(e)[:200])
+    _order_cache[owner] = (time.time() + ORDER_CACHE_SECONDS, order)
+    return order
+
+
+def refine_providers(order: list[str]) -> list[str]:
+    """差し替えに使う AI（ローカル LLM 以外）を、順番どおりに。順番にない AI は後ろに回す"""
+    upper = [p for p in PROVIDERS if p != "ollama"]
+    return [p for p in order if p in upper] + [p for p in upper if p not in order]
+
 
 # 失敗した翻訳先は 10 分間飛ばす（ログイン切れなどで毎回待たされないように）
 _skip_until: dict[str, float] = {}
@@ -460,7 +501,7 @@ def process(job: dict) -> None:
         }
 
     # 2. ローカル LLM（約 1 秒）で先に訳して見せる（処理中のまま）
-    upper = [p for p in PROVIDERS if p != "ollama"]
+    upper = refine_providers(provider_order(job.get("owner_id")))
     quick = None
     if "ollama" in PROVIDERS and upper:
         try:
@@ -470,12 +511,12 @@ def process(job: dict) -> None:
             log(f"速い訳 ollama {time.time() - t1:.1f}s: {quick['translation']}")
         except Exception as e:
             log("速い訳に失敗:", str(e)[:200])
-    # 3. 優先順位の高い翻訳（Claude → ChatGPT → Gemini）で差し替える。全部だめなら速い訳で確定。
+    # 3. 優先順位の高い翻訳（アプリで選んだ順。既定は ChatGPT → Gemini → Claude）で差し替える。全部だめなら速い訳で確定。
     #    速い訳が出ていれば、差し替えは別の作業として進め、次の通訳を待たせない
     def refine() -> None:
         errors: list[str] = []
         try:
-            res, provider, errors = translate(src_lang, text, upper if quick else None)
+            res, provider, errors = translate(src_lang, text, upper if quick else upper + [p for p in PROVIDERS if p == "ollama"])
         except Exception as e:
             if not quick:
                 raise
@@ -537,7 +578,7 @@ def main() -> int:
         print("worker/.env に SUPABASE_URL と SUPABASE_SERVICE_ROLE_KEY を書いてください（.env.example 参照）", file=sys.stderr)
         return 2
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-    log(f"通訳プログラムを起動しました（翻訳の順: {' → '.join(PROVIDERS)}、保存先: {AUDIO_DIR}）")
+    log(f"通訳プログラムを起動しました（使う翻訳: {', '.join(PROVIDERS)}、既定の順: {' → '.join(refine_providers(DEFAULT_ORDER))}、保存先: {AUDIO_DIR}）")
     whisper_model()
     if "ollama" in PROVIDERS:
         warm_up()
