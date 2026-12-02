@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { TravelDB } from '../db/db';
 import type { Interpretation } from '../db/types';
-import { findCachedTranslation, fixTranslation, normalizeSource, refresh } from '../features/interpret/interpretRepo';
+import { findCachedTranslation, fixTranslation, hasOriginalAudio, normalizeSource, refresh } from '../features/interpret/interpretRepo';
 
 let db: TravelDB;
 let n = 0;
@@ -102,6 +102,15 @@ describe('ほかの端末の履歴の取り込み', () => {
     await pullHistory(db, sb);
     expect((await db.interpretations.get('j1'))?.inboxId).toBe('ib1');
     expect((await db.interpretations.get('j2'))?.inboxId).toBeUndefined();
+  });
+});
+
+describe('みせるモードの元の音声', () => {
+  it('端末の音声か Supabase の音声があれば再生でき、文字で入力した訳（古いデータ）は再生できない', () => {
+    expect(hasOriginalAudio({ audio: new Blob(['a']) })).toBe(true);
+    expect(hasOriginalAudio({ audioPath: 'u/x.webm' })).toBe(true);
+    expect(hasOriginalAudio({ audio: null, audioPath: null })).toBe(false);
+    expect(hasOriginalAudio({})).toBe(false);
   });
 });
 

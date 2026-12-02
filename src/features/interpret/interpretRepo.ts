@@ -195,6 +195,11 @@ export async function pullHistory(db: TravelDB, sb: SupabaseClient) {
   });
 }
 
+/** 元の音声があるか（端末に残っているか、Supabase に送ってあるか） */
+export function hasOriginalAudio(item: Pick<Interpretation, 'audio' | 'audioPath'>): boolean {
+  return !!item.audio || !!item.audioPath;
+}
+
 export async function fetchAudio(db: TravelDB, sb: SupabaseClient, item: Interpretation): Promise<Blob> {
   if (item.audio) return item.audio;
   if (!item.audioPath) throw new Error('音声がありません');

@@ -14,6 +14,7 @@ import {
   fetchAudio,
   googleTranslateAppUrl,
   guessLang,
+  hasOriginalAudio,
   pullHistory,
   recognizeOnce,
   refresh,
@@ -1017,7 +1018,34 @@ function BigCard({
   onFix: (text: string) => void;
   onRetranslate: () => void;
 }) {
-  const { toast } = useApp();
+  const { db, toast } = useApp();
+  // 元の音声の再生（もう一度押すと止める）
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const stopAudio = useCallback(() => {
+    const a = audioRef.current;
+    audioRef.current = null;
+    setPlaying(false);
+    if (!a) return;
+    a.pause();
+    URL.revokeObjectURL(a.src);
+  }, []);
+  useEffect(() => stopAudio, [stopAudio]);
+  const playAudio = async () => {
+    if (audioRef.current) return stopAudio();
+    try {
+      const b = item.audio ?? (supabase ? await fetchAudio(db, supabase, item) : null);
+      if (!b) throw new Error('音声がありません');
+      const a = new Audio(URL.createObjectURL(b));
+      audioRef.current = a;
+      a.onended = stopAudio;
+      setPlaying(true);
+      await a.play();
+    } catch {
+      stopAudio();
+      toast('音声を取得できませんでした', { kind: 'error' });
+    }
+  };
   // 見せ方：none＝まだ見せていない、face＝向かいの人に（上下反転）、side＝隣の人に（向きはそのまま）
   const [show, setShow] = useState<'none' | 'face' | 'side'>(initialShow);
   const flip = show === 'face';
@@ -1269,6 +1297,15 @@ function BigCard({
         </button>
         <button className="bigcard-copy" aria-label="訳文をコピー" onClick={() => copy(t, '訳')} disabled={!t}>
           📋訳
+        </button>
+        {/* 元の音声がないとき（文字で入力した など）は、押せない薄いボタンにする */}
+        <button
+          className={'bigcard-copy bigcard-audio' + (playing ? ' on' : '')}
+          aria-label={playing ? '元の音声を止める' : '元の音声を再生'}
+          onClick={() => void playAudio()}
+          disabled={!hasOriginalAudio(item) || reply.recording}
+        >
+          {playing ? '■元音声' : '▶元音声'}
         </button>
         <button className="bigcard-icon" aria-label="訳を直す" onClick={fix} disabled={!t || reply.recording}>
           ✎
