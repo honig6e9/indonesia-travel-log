@@ -1229,17 +1229,26 @@ function BigCard({
         </div>
         <div className="bigcard-reply" lang={lang}>
           {reply.recording && reply.liveText && <p className="bigcard-live">{reply.liveText}</p>}
-          {reply.pending && reply.pending.status !== 'error' ? (
-            <p className="bigcard-wait">{rt.wait}</p>
-          ) : (
-            <button
-              className={'bigcard-mic' + (reply.recording ? ' on' : '')}
-              onClick={() => (reply.recording ? reply.stop() : reply.start(phase === 'read' ? 'me' : 'them'))}
-              aria-label={reply.recording ? rt.stop : rt.start}
-            >
-              <span aria-hidden>{reply.recording ? '■' : '🎤'}</span> {reply.recording ? `${rt.stop} ${formatDuration(reply.elapsed)}` : rt.start}
+          {/* 文字の大きさのボタンは、マイクの左右に置く */}
+          <div className="bigcard-reply-row">
+            <button className="bigcard-icon bigcard-size" aria-label="文字を小さく" onClick={() => changeScale(-1)} disabled={scale === BIGCARD_SCALES[0]}>
+              A−
             </button>
-          )}
+            {reply.pending && reply.pending.status !== 'error' ? (
+              <p className="bigcard-wait">{rt.wait}</p>
+            ) : (
+              <button
+                className={'bigcard-mic' + (reply.recording ? ' on' : '')}
+                onClick={() => (reply.recording ? reply.stop() : reply.start(phase === 'read' ? 'me' : 'them'))}
+                aria-label={reply.recording ? rt.stop : rt.start}
+              >
+                <span aria-hidden>{reply.recording ? '■' : '🎤'}</span> {reply.recording ? `${rt.stop} ${formatDuration(reply.elapsed)}` : rt.start}
+              </button>
+            )}
+            <button className="bigcard-icon bigcard-size" aria-label="文字を大きく" onClick={() => changeScale(1)} disabled={scale === BIGCARD_SCALES[BIGCARD_SCALES.length - 1]}>
+              A＋
+            </button>
+          </div>
           {failed && <p className="bigcard-fail">{rt.fail}</p>}
         </div>
       </div>
@@ -1255,12 +1264,6 @@ function BigCard({
           </button>
         )}
         <span className="bigcard-spacer" />
-        <button className="bigcard-icon bigcard-size" aria-label="文字を小さく" onClick={() => changeScale(-1)} disabled={scale === BIGCARD_SCALES[0]}>
-          A−
-        </button>
-        <button className="bigcard-icon bigcard-size" aria-label="文字を大きく" onClick={() => changeScale(1)} disabled={scale === BIGCARD_SCALES[BIGCARD_SCALES.length - 1]}>
-          A＋
-        </button>
         <button className="bigcard-copy" aria-label="聞き取った文をコピー" onClick={() => copy(item.sourceText, '聞き取り')} disabled={!item.sourceText}>
           📋元
         </button>
