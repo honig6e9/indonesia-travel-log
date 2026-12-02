@@ -1019,6 +1019,30 @@ function BigCard({
   onRetranslate: () => void;
 }) {
   const { db, toast } = useApp();
+  // 話したときの録音をあとから聞く（この端末になければクラウドから取得）
+  const hasRec = !!(item.audio || item.audioPath);
+  const recRef = useRef<HTMLAudioElement | null>(null);
+  const [playingRec, setPlayingRec] = useState(false);
+  useEffect(() => () => recRef.current?.pause(), []);
+  const playRec = async () => {
+    if (playingRec) {
+      recRef.current?.pause();
+      setPlayingRec(false);
+      return;
+    }
+    try {
+      const b = item.audio ?? (supabase ? await fetchAudio(db, supabase, item) : null);
+      if (!b) throw new Error('no audio');
+      const a = new Audio(URL.createObjectURL(b));
+      recRef.current = a;
+      a.onended = () => setPlayingRec(false);
+      setPlayingRec(true);
+      await a.play();
+    } catch {
+      setPlayingRec(false);
+      toast('録音を再生できませんでした（通信がないと、ほかの端末で録った音声は取得できません）', { kind: 'error' });
+    }
+  };
   // 元の音声の再生（もう一度押すと止める）
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -1191,6 +1215,11 @@ function BigCard({
             <button className="bigcard-copy" disabled={!item.sourceText || reply.recording || item.status !== 'done'} onClick={retranslate}>
               ↻ 訳し直す
             </button>
+            {hasRec && (
+              <button className="bigcard-copy" disabled={reply.recording} onClick={() => void playRec()}>
+                {playingRec ? '■ 止める' : '▶ 録音'}
+              </button>
+            )}
             <button className="bigcard-copy" disabled={!item.sourceText || reply.recording} onClick={() => copy(item.sourceText, '聞き取り')}>
               📋 聞き取り
             </button>
@@ -1313,6 +1342,11 @@ function BigCard({
         <button className={'bigcard-icon' + (item.favorite ? ' fav-on' : '')} aria-label={item.favorite ? 'よく使うから外す' : 'よく使うに入れる'} onClick={onToggleFavorite}>
           {item.favorite ? '★' : '☆'}
         </button>
+        {hasRec && (
+          <button className={'bigcard-icon' + (playingRec ? ' on' : '')} aria-label={playingRec ? '録音を止める' : '録音を再生'} onClick={() => void playRec()}>
+            {playingRec ? '■' : '▶'}
+          </button>
+        )}
         <button className="bigcard-icon" aria-label="読み上げ" onClick={() => !speak(t, lang) && toast('この端末では読み上げられません')} disabled={!t}>
           🔊
         </button>
