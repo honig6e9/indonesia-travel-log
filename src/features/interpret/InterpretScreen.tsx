@@ -8,6 +8,7 @@ import { newId } from '../../lib/ids';
 import { formatDuration } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
 import { BIGCARD_SCALES, getBigcardScale, setBigcardScale, stepScale } from './bigcardSize';
+import { REPLY_MICS, replyMicState } from './replyMics';
 import { extForMime, micErrorMessage, openMic, pickAudioFormat, recordingSupported, requestWakeLock } from '../diary/recorder';
 import {
   WAIT_FALLBACK_MS,
@@ -748,6 +749,7 @@ export function InterpretScreen() {
           }
           reply={{
             recording,
+            lang: recLang,
             elapsed,
             error,
             liveText,
@@ -930,6 +932,8 @@ function Fallback({ item, mode, reason }: { item: Interpretation | null; mode: M
 interface ReplyControls {
   liveText: string;
   recording: boolean;
+  /** 録音中の言語 */
+  lang: 'ja' | 'id' | null;
   elapsed: number;
   error: string | null;
   pending: Interpretation | null;
@@ -1294,13 +1298,24 @@ function BigCard({
             {reply.pending && reply.pending.status !== 'error' ? (
               <p className="bigcard-wait">{rt.wait}</p>
             ) : (
-              <button
-                className={'bigcard-mic' + (reply.recording ? ' on' : '')}
-                onClick={() => (reply.recording ? reply.stop() : reply.start(phase === 'read' ? 'me' : 'them'))}
-                aria-label={reply.recording ? rt.stop : rt.start}
-              >
-                <span aria-hidden>{reply.recording ? '■' : '🎤'}</span> {reply.recording ? `${rt.stop} ${formatDuration(reply.elapsed)}` : rt.start}
-              </button>
+              // 国旗のボタンで、どちらの言語でも返事できる（ボタンの文字はその言語で書く）
+              REPLY_MICS.map(({ lang: micLang, speaker: sp }) => {
+                const state = replyMicState(micLang, reply.recording, reply.lang);
+                const mt = REPLY_TEXT[micLang];
+                return (
+                  <button
+                    key={micLang}
+                    className={'bigcard-mic' + (state === 'active' ? ' on' : '')}
+                    onClick={() => (state === 'active' ? reply.stop() : reply.start(sp))}
+                    disabled={state === 'disabled'}
+                    aria-label={state === 'active' ? mt.stop : mt.start}
+                    lang={micLang}
+                  >
+                    <Flag lang={micLang} /> <span aria-hidden>{state === 'active' ? '■' : '🎤'}</span>{' '}
+                    {state === 'active' ? `${mt.stop} ${formatDuration(reply.elapsed)}` : mt.start}
+                  </button>
+                );
+              })
             )}
             <button className="bigcard-icon bigcard-size" aria-label="文字を大きく" onClick={() => changeScale(1)} disabled={scale === BIGCARD_SCALES[BIGCARD_SCALES.length - 1]}>
               A＋
