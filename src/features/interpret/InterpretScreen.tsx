@@ -9,6 +9,7 @@ import { formatDuration } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
 import { BIGCARD_SCALES, getBigcardScale, setBigcardScale, stepScale } from './bigcardSize';
 import { REPLY_MICS, replyMicState } from './replyMics';
+import { typedShowItem } from './typedShow';
 import { extForMime, micErrorMessage, openMic, pickAudioFormat, recordingSupported, requestWakeLock } from '../diary/recorder';
 import {
   WAIT_FALLBACK_MS,
@@ -668,6 +669,17 @@ export function InterpretScreen() {
       <div className="add-row">
         <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void sendText()} placeholder="文字で入力して訳す" aria-label="訳す文" />
         <button className="btn primary" onClick={() => void sendText()}>訳す</button>
+        {/* 訳さずに、入力した文をそのまま大きく見せる */}
+        <button
+          className="btn"
+          disabled={!text.trim()}
+          onClick={() => {
+            const it = typedShowItem(text);
+            if (it) openBig(it, 'side');
+          }}
+        >
+          見せる
+        </button>
       </div>
 
       {current && <ResultCard item={current} onBig={() => openBig(current)} />}
