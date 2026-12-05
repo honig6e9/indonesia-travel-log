@@ -1324,7 +1324,8 @@ function BigCard({
                     lang={micLang}
                   >
                     <Flag lang={micLang} /> <span aria-hidden>{state === 'active' ? '■' : '🎤'}</span>{' '}
-                    {state === 'active' ? `${mt.stop} ${formatDuration(reply.elapsed)}` : mt.start}
+                    {/* アイコンと並べてもはみ出さないよう、文字だけ小さくする */}
+                    <span className="bigcard-mic-label">{state === 'active' ? `${mt.stop} ${formatDuration(reply.elapsed)}` : mt.start}</span>
                   </button>
                 );
               })

@@ -400,6 +400,7 @@ p { margin: 6px 0; }
 .bigcard-reply-row .bigcard-mic { flex: 1 1 0; min-width: 0; padding: 0 6px; font-size: 1.2rem; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
 .bigcard-reply-row .bigcard-mic:disabled { opacity: 0.4; cursor: default; }
 .bigcard-mic .mic-flag { width: 30px; height: 20px; }
+.bigcard-mic-label { min-width: 0; font-size: 0.8em; overflow: hidden; text-overflow: ellipsis; }
 .bigcard-size { flex: none; font-size: 1.1rem; font-weight: 800; white-space: nowrap; }
 .bigcard-size:disabled { opacity: 0.35; }
 .bigcard-actions { gap: 2px; }
