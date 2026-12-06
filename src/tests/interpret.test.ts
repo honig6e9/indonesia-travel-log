@@ -98,10 +98,18 @@ describe('ほかの端末の履歴の取り込み', () => {
     const { pullHistory } = await import('../features/interpret/interpretRepo');
     await db.inboxItems.put({ id: 'ib1', tripId: 't', createdAt: '', updatedAt: '', sourceType: 'clipboard', sourceTitle: '', sourceText: 'Jangan pedas, ya.', sourceUrl: '', translatedText: '', status: 'pending', title: 'x', memo: '', category: '', area: '', priority: 'normal', urlKey: '', textHash: '' });
     const row = (id: string, text: string) => ({ id, created_at: '2026-12-01T00:00:00Z', mode: 'id-ja', audio_path: null, input_text: text, status: 'done', source_lang: 'id', source_text: text, target_lang: 'ja', target_text: '訳', reading: '', provider: 'codex', error: null });
-    const sb = { from: () => ({ select: () => ({ order: () => ({ limit: async () => ({ data: [row('j1', 'Jangan pedas, ya.'), row('j2', 'Apa kabar?')], error: null }) }) }) }) } as unknown as SupabaseClient;
+    const sb = { from: () => ({ select: () => ({ order: () => ({ range: async () => ({ data: [row('j1', 'Jangan pedas, ya.'), row('j2', 'Apa kabar?')], error: null }) }) }) }) } as unknown as SupabaseClient;
     await pullHistory(db, sb);
     expect((await db.interpretations.get('j1'))?.inboxId).toBe('ib1');
     expect((await db.interpretations.get('j2'))?.inboxId).toBeUndefined();
+  });
+
+  it('件数が多くても、過去の分まで区切って読み、すべて取り込む', async () => {
+    const { pullHistory } = await import('../features/interpret/interpretRepo');
+    const all = Array.from({ length: 1500 }, (_, i) => ({ id: `j${i}`, created_at: '2026-12-01T00:00:00Z', mode: 'id-ja', audio_path: '', input_text: '', status: 'done', source_lang: 'id', source_text: 's', target_lang: 'ja', target_text: '訳', reading: '', provider: 'codex', error: null }));
+    const sb = { from: () => ({ select: () => ({ order: () => ({ range: async (a: number, b: number) => ({ data: all.slice(a, b + 1), error: null }) }) }) }) } as unknown as SupabaseClient;
+    await pullHistory(db, sb);
+    expect(await db.interpretations.count()).toBe(1500);
   });
 });
 

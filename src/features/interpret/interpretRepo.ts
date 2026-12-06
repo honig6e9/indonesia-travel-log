@@ -166,12 +166,23 @@ export async function fixTranslation(db: TravelDB, id: string, text: string) {
   await db.interpretations.update(id, { targetText: text.trim(), manual: true, status: 'done', error: null });
 }
 
-/** ほかの端末から送った通訳も含め、最近の履歴を取り込む（音声は必要なときに取得） */
+const HISTORY_PAGE = 1000;
+
+/** ほかの端末から送った通訳も含め、過去の履歴をすべて取り込む（音声は必要なときに取得） */
 export async function pullHistory(db: TravelDB, sb: SupabaseClient) {
-  const { data, error } = await sb.from('interpret_jobs').select('*').order('created_at', { ascending: false }).limit(100);
-  if (error) throw error;
+  const rows: JobRow[] = [];
+  for (let from = 0; ; from += HISTORY_PAGE) {
+    const { data, error } = await sb
+      .from('interpret_jobs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .range(from, from + HISTORY_PAGE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as JobRow[]));
+    if ((data ?? []).length < HISTORY_PAGE) break;
+  }
   await db.transaction('rw', [db.interpretations, db.inboxItems], async () => {
-    for (const j of (data ?? []) as JobRow[]) {
+    for (const j of rows) {
       const cur = await db.interpretations.get(j.id);
       if (cur) {
         if (cur.via !== 'google' && cur.status !== 'done') await db.interpretations.update(j.id, fromJob(j));
