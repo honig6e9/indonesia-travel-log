@@ -388,6 +388,8 @@ p { margin: 6px 0; }
 .check-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .check-via { flex: 1; min-width: 40%; font-size: 0.85rem; color: var(--muted); }
 .bigcard-via { font-size: 0.85rem; }
+.bigcard-location { margin: 0; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.interp-day > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
 .bigcard-copy { min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 0.9rem; cursor: pointer; white-space: nowrap; }
 .bigcard-copy:disabled { opacity: 0.4; }
 /* 元の音声がないときは、ほかの押せないボタンよりも目立たなくする */

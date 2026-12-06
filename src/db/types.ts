@@ -403,4 +403,6 @@ export interface Interpretation {
   inboxDone?: boolean | null;
   /** 日記・音声メモの録音を文字にする依頼（その録音の ID） */
   clipId?: string | null;
+  /** 翻訳したときの現在地（例：-6.137120,106.823450（±15m））。この端末だけに保存する */
+  location?: string | null;
 }

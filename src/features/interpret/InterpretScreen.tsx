@@ -10,6 +10,9 @@ import { supabase } from '../../lib/supabase';
 import { BIGCARD_SCALES, getBigcardScale, setBigcardScale, stepScale } from './bigcardSize';
 import { REPLY_MICS, replyMicState } from './replyMics';
 import { typedShowItem } from './typedShow';
+import { groupByDay } from './historyDays';
+import { recordTranslateLocation } from './translateLocation';
+import { mapUrl } from '../../lib/geo';
 import { extForMime, micErrorMessage, openMic, pickAudioFormat, recordingSupported, requestWakeLock } from '../diary/recorder';
 import {
   WAIT_FALLBACK_MS,
@@ -365,12 +368,15 @@ export function InterpretScreen() {
           manual: hit.manual,
           cachedFrom: hit.id,
         });
+        void recordTranslateLocation(db, it.id).catch(() => undefined);
         setCurrentId(it.id);
         autoShowRef.current = it.id;
         return;
       }
     }
     await db.interpretations.put(it);
+    // 翻訳したときの現在地を残す（訳はこれを待たない）
+    void recordTranslateLocation(db, it.id).catch(() => undefined);
     setCurrentId(it.id);
     autoShowRef.current = it.id;
     if (!canUsePc || !supabase) return;
@@ -690,8 +696,14 @@ export function InterpretScreen() {
       {items.length === 0 ? (
         <Empty>まだ通訳の履歴はありません。</Empty>
       ) : (
+        // 日付ごとに畳める（いちばん新しい日だけ開いておく）
+        groupByDay(items).map((g, gi) => (
+        <details key={g.day} className="interp-day" open={gi === 0}>
+        <summary>
+          {g.label}　<span className="small muted">{g.items.length} 件</span>
+        </summary>
         <ul className="list">
-          {items.map((it) => (
+          {g.items.map((it) => (
             <li key={it.id} className="interp-li">
               <button
                 className={'star' + (it.favorite ? ' on' : '')}
@@ -712,6 +724,8 @@ export function InterpretScreen() {
             </li>
           ))}
         </ul>
+        </details>
+        ))
       )}
       {!canUsePc && (
         <p className="small muted">
@@ -885,6 +899,7 @@ function Fallback({ item, mode, reason }: { item: Interpretation | null; mode: M
       status: 'done',
       via: 'google',
     });
+    void recordTranslateLocation(db, id).catch(() => undefined);
   };
 
   const listen = (lang: 'ja' | 'id') => {
@@ -1175,6 +1190,18 @@ function BigCard({
   };
   const copy = (text: string | null | undefined, what: string) =>
     void copyText(text ?? '').then((ok) => toast(ok ? `${what}をコピーしました` : 'コピーできませんでした'));
+  // 翻訳したときの現在地（見せる前の画面だけに出す）
+  const locUrl = mapUrl(item.location);
+  const place = item.location ? (
+    <p className="bigcard-location">
+      📍 {item.location}
+      {locUrl && (
+        <a className="link" href={locUrl} target="_blank" rel="noopener noreferrer">
+          地図で開く
+        </a>
+      )}
+    </p>
+  ) : null;
 
   // ---------- 確かめる ----------
   if (phase === 'check') {
@@ -1223,6 +1250,7 @@ function BigCard({
             )}
           </div>
           {details && item.reading && <p className="bigcard-reading">{item.reading}</p>}
+          {place}
           <div className="check-meta">
             <span className="check-via">{via2 || via}</span>
             <button className="bigcard-copy" disabled={!t || reply.recording} onClick={fix}>
@@ -1282,6 +1310,8 @@ function BigCard({
           {(via2 || via) && <span className="bigcard-via">　{via2 || via}</span>}
         </p>
       )}
+      {/* 座標は見せる前だけ（隣・向かいに見せるときは出さない） */}
+      {show === 'none' && place}
       <div className={'bigcard-main' + (flip ? ' flip' : '')}>
         <div ref={boxRef} className="bigcard-body">
           {t ? (

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../../app/context';
-import { Empty, Field } from '../../components/ui';
+import { Empty, Field, useDraft } from '../../components/ui';
 import { alive } from '../../db/repo';
 import { newId } from '../../lib/ids';
 import { supabase } from '../../lib/supabase';
@@ -34,8 +34,9 @@ export function FeatureSection() {
   const { db, trip, session, ws, toast } = useApp();
   const canSend = !!supabase && !!session && ws.kind === 'cloud';
   const [reqs, setReqs] = useState<FeatureRequest[]>([]);
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  // 書きかけの依頼は下書きに残す（ほかの画面に移っても消えない）
+  const [title, setTitle, clearTitle] = useDraft('feature:title', '');
+  const [body, setBody, clearBody] = useDraft('feature:body', '');
   const [busy, setBusy] = useState(false);
   const notes = useLiveQuery(async () => alive(await db.notes.where('tripId').equals(trip.id).toArray()).filter((n) => n.category === '機能追加'), [db, trip.id]) ?? [];
 
@@ -63,8 +64,13 @@ export function FeatureSection() {
       const { error } = await supabase.from('feature_requests').insert({ id: newId(), owner_id: session!.user.id, title: t.slice(0, 200), body: b.slice(0, 8000), note_id: noteId });
       if (error) throw error;
       toast('家の PC に頼みました（順番待ち）');
-      setTitle('');
-      setBody('');
+      // 下の欄に書いた依頼を送ったときだけ、欄と下書きを空にする
+      if (noteId === null && t === title.trim() && b === body.trim()) {
+        setTitle('');
+        setBody('');
+        clearTitle();
+        clearBody();
+      }
       await load();
     } catch (e) {
       toast(`送れませんでした：${(e as Error).message}`, { kind: 'error' });
