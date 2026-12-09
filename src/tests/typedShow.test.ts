@@ -20,6 +20,20 @@ describe('手入力から見せる', () => {
     expect(shown(it)).toBe('Terima kasih');
   });
 
+  it('履歴に残すが、家の PC には送らず、訳の使い回しにも使わない', async () => {
+    const { TravelDB } = await import('../db/db');
+    const { findCachedTranslation } = await import('../features/interpret/interpretRepo');
+    const db = new TravelDB('typed-show');
+    const it = typedShowItem('Selamat pagi')!;
+    expect(it.shown).toBe(true);
+    await db.interpretations.put(it);
+    const saved = await db.interpretations.get(it.id);
+    expect(saved?.sourceText).toBe('Selamat pagi');
+    // 送るのは status が local のものだけ
+    expect(await db.interpretations.where('status').equals('local').count()).toBe(0);
+    expect(await findCachedTranslation(db, 'Selamat pagi', 'id')).toBeNull();
+  });
+
   it('日本語も入力した文がそのまま出る', () => {
     const it = typedShowItem('ありがとう')!;
     expect(it.speaker).toBe('them');

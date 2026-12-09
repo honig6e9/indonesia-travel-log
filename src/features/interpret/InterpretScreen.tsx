@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase';
 import { BIGCARD_SCALES, getBigcardScale, setBigcardScale, stepScale } from './bigcardSize';
 import { REPLY_MICS, replyMicState } from './replyMics';
 import { typedShowItem } from './typedShow';
+import { bigcardText } from './bigcardText';
 import { groupByDay } from './historyDays';
 import { recordTranslateLocation } from './translateLocation';
 import { mapUrl } from '../../lib/geo';
@@ -675,13 +676,15 @@ export function InterpretScreen() {
       <div className="add-row">
         <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void sendText()} placeholder="文字で入力して訳す" aria-label="訳す文" />
         <button className="btn primary" onClick={() => void sendText()}>訳す</button>
-        {/* 訳さずに、入力した文をそのまま大きく見せる */}
+        {/* 訳さずに、入力した文をそのまま大きく見せる（履歴にも残す） */}
         <button
           className="btn"
           disabled={!text.trim()}
           onClick={() => {
             const it = typedShowItem(text);
-            if (it) openBig(it, 'side');
+            if (!it) return;
+            void db.interpretations.put(it);
+            openBig(it, 'side');
           }}
         >
           見せる
@@ -713,7 +716,7 @@ export function InterpretScreen() {
               >
                 {it.favorite ? '★' : '☆'}
               </button>
-              <button className="row-btn interp-row" onClick={() => (it.targetText ? openBig(it) : setCurrentId(it.id))}>
+              <button className="row-btn interp-row" onClick={() => (it.targetText || it.shown ? openBig(it) : setCurrentId(it.id))}>
                 <span className="small muted row-meta">
                   <Flag lang={srcLangOf(it)} small />
                   {it.input === 'text' ? '⌨' : '🎤'} {new Date(it.createdAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}　{statusLabel(it)}
@@ -799,6 +802,7 @@ function srcLangOf(it: Interpretation): 'ja' | 'id' {
 }
 
 function statusLabel(it: Interpretation) {
+  if (it.shown) return '訳さずに見せた';
   if (it.via === 'google') return it.targetText ? '翻訳済み（Google 翻訳の訳を貼り付け）' : '未翻訳（Google 翻訳で表示）';
   switch (it.status) {
     case 'local':
@@ -1116,13 +1120,15 @@ function BigCard({
   };
   const boxRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
-  // 自分が話した文は相手（インドネシア語）向けに、相手が話した文は自分（日本語）向けに出す。
-  // 話した言語が読む人の言語と同じなら（相手が日本語で答えた など）、訳さずにそのまま出す
+  // 自分が話した文は相手（インドネシア語）向けに、相手が話した文は自分（日本語）向けに出す
   const speaker = item.speaker ?? (item.mode === 'id-ja' ? 'them' : 'me');
-  const lang: 'ja' | 'id' = speaker === 'them' ? 'ja' : 'id';
-  const t = (item.sourceLang === lang ? item.sourceText : item.targetText) ?? '';
+  const { text: t, lang } = bigcardText(item);
   const userSpoke = speaker === 'me';
   const phase: 'check' | 'show' | 'read' = show !== 'none' ? 'show' : userSpoke ? 'check' : 'read';
+  // 見せる／読む画面で、訳の代わりに元の入力（聞き取った・入力した文）を大きく出す
+  const [original, setOriginal] = useState(false);
+  const canOriginal = !!item.sourceText && item.sourceText !== t;
+  const big = bigcardText(item, original && canOriginal);
 
   // 枠に収まる最大の文字の大きさを探す（画面の向きや大きさが変わったら探し直す）
   const fit = useCallback(() => {
@@ -1157,7 +1163,7 @@ function BigCard({
 
   useLayoutEffect(() => {
     fit();
-  }, [fit, t, details, phase]);
+  }, [fit, big.text, details, phase]);
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -1306,7 +1312,8 @@ function BigCard({
       {item.sourceText && (
         // 聞き取った元の文。逆さにしても回さず、こちら側から確かめられるようにする
         <p className="bigcard-heard">
-          {heardLabel}：{item.sourceText}
+          {/* 元の入力を大きく出しているときは、ここに訳を出す */}
+          {original && canOriginal ? `訳：${t}` : `${heardLabel}：${item.sourceText}`}
           {(via2 || via) && <span className="bigcard-via">　{via2 || via}</span>}
         </p>
       )}
@@ -1314,15 +1321,15 @@ function BigCard({
       {show === 'none' && place}
       <div className={'bigcard-main' + (flip ? ' flip' : '')}>
         <div ref={boxRef} className="bigcard-body">
-          {t ? (
-            <p ref={textRef} className="bigcard-target" lang={lang}>
-              {lang === 'ja'
-                ? japaneseChunks(t).map((c, i) => (
+          {big.text ? (
+            <p ref={textRef} className="bigcard-target" lang={big.lang}>
+              {big.lang === 'ja'
+                ? japaneseChunks(big.text).map((c, i) => (
                     <span key={i} className="nowrap">
                       {c}
                     </span>
                   ))
-                : t}
+                : big.text}
             </p>
           ) : item.status === 'error' ? (
             <p className="bigcard-fail">{item.error ?? rt.fail}</p>
@@ -1379,6 +1386,15 @@ function BigCard({
           </button>
         )}
         <span className="bigcard-spacer" />
+        <button
+          className={'bigcard-copy' + (original && canOriginal ? ' on' : '')}
+          aria-label={original && canOriginal ? '訳を大きく表示' : '元の文を大きく表示'}
+          aria-pressed={original && canOriginal}
+          onClick={() => setOriginal((o) => !o)}
+          disabled={!canOriginal}
+        >
+          {original && canOriginal ? '訳を表示' : '元を表示'}
+        </button>
         <button className="bigcard-copy" aria-label="聞き取った文をコピー" onClick={() => copy(item.sourceText, '聞き取り')} disabled={!item.sourceText}>
           📋元
         </button>

@@ -405,4 +405,6 @@ export interface Interpretation {
   clipId?: string | null;
   /** 翻訳したときの現在地（例：-6.137120,106.823450（±15m））。この端末だけに保存する */
   location?: string | null;
+  /** 手入力した文を訳さずにそのまま見せた（家の PC には送らない） */
+  shown?: boolean | null;
 }
