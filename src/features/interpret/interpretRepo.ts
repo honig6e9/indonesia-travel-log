@@ -72,15 +72,8 @@ export async function submit(db: TravelDB, sb: SupabaseClient, ownerId: string, 
   // スマホで文字にしたものは、録音も一緒に送る。家の PC が録音で話した言語を確かめ、
   // スマホの聞き取りと言語が違えば文字にし直す。録音を送れなければ文字だけで受付に出す
   if (item.inputText) {
-    let path: string | null = item.audioPath ?? null;
-    if (item.audio && !path) {
-      try {
-        await uploadAudio(db, sb, ownerId, item);
-        path = `${ownerId}/interpret/${item.id}.${item.ext || 'webm'}`;
-      } catch {
-        path = null;
-      }
-    }
+    // 文字はすぐ受付に出す（録音のアップロードを待たない）。録音はそのあと裏で送り、家の PC が取り寄せて保存する
+    const path: string | null = item.audioPath ?? null;
     const { error } = await sb.rpc('interpret_enqueue', {
       p_id: item.id,
       p_audio_path: path,

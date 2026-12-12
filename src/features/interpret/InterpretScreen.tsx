@@ -408,7 +408,7 @@ export function InterpretScreen() {
       const usable = !!audio && audio.peak >= SILENT_PEAK;
       if (side) {
         // 録音を一緒にしたら聞き取れなくなった・無音しか録れなかった、が 2 回続いたら、録音はやめる
-        if ((!heard && Date.now() - startRef.current > 1500) || (heard && !usable)) {
+        if ((!heard && !usable && Date.now() - startRef.current > 1500) || (heard && !usable)) {
           const misses = Number(localStorage.getItem(LIVE_REC_MISS_KEY) ?? '0') + 1;
           localStorage.setItem(LIVE_REC_MISS_KEY, String(misses));
           if (misses >= 2) localStorage.setItem(LIVE_REC_KEY, 'off');
@@ -417,6 +417,22 @@ export function InterpretScreen() {
         }
       }
       if (!heard) {
+        // スマホが聞き取れなくても、録音が録れていれば家の PC（Whisper）で文字にする
+        if (usable && audio) {
+          setLiveStatus('スマホで聞き取れなかったので、録音を家の PC で文字にします');
+          await enqueue({
+            id: newId(),
+            createdAt: new Date().toISOString(),
+            mode: liveLang === 'ja' ? 'ja-id' : 'id-ja',
+            audio: audio.blob,
+            mimeType: audio.mimeType,
+            ext: audio.ext,
+            durationMs: Date.now() - startRef.current,
+            status: 'local',
+            via: 'pc',
+          });
+          return;
+        }
         const err = live?.error();
         setLiveStatus(`音声認識だけで動かしています（直前：${err ?? '聞き取れませんでした'}）`);
         return setError('聞き取れませんでした。もう一度どうぞ');
@@ -483,7 +499,7 @@ export function InterpretScreen() {
     setLiveText('');
     // 日本語は常にスマホの音声認識で文字にする（高速モード。家の PC の文字起こしを待たない）。
     // インドネシア語は録音して家の PC の Whisper で文字にする（スマホの聞き取りが働かない端末があるため）
-    if (recMode === 'ja-id' && speechRecognitionAvailable()) {
+    if ((recMode === 'ja-id' || recMode === 'id-ja') && speechRecognitionAvailable()) {
       stopLiveOnlyRef.current = null;
       if (startLiveOnly(recMode)) return;
     }
@@ -656,7 +672,7 @@ export function InterpretScreen() {
       {recording && liveText && <p className="live-text">{liveText}</p>}
       {liveStatus && (
         <p className="small muted live-status">
-          日本語（高速モード）：{liveStatus}
+          高速モード：{liveStatus}
           {localStorage.getItem(LIVE_REC_KEY) === 'off' && (
             <button
               className="link"
