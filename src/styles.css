@@ -265,7 +265,7 @@ p { margin: 6px 0; }
 .mic-big.on { background: var(--rec); color: #fff; }
 .mic-big:disabled { opacity: 0.5; }
 .result-card .source { color: var(--muted); }
-.result-card .target { font-size: 1.6rem; font-weight: 700; line-height: 1.35; }
+.result-card .target { font-size: 1.6rem; font-weight: 700; line-height: 1.35; white-space: pre-line; }
 .result-card .reading { color: var(--muted); }
 .result-card audio { width: 100%; }
 .waiting { font-weight: 600; }
@@ -279,7 +279,7 @@ p { margin: 6px 0; }
 .bigcard-mic.on { background: var(--rec); color: #fff; }
 .bigcard-wait { margin: 0; min-height: 64px; display: flex; align-items: center; font-size: 1.3rem; font-weight: 700; color: var(--muted); }
 .bigcard-fail { margin: 0; font-size: 1rem; color: var(--danger); text-align: center; }
-.bigcard-target { margin: 0; width: 100%; font-weight: 800; line-height: 1.18; text-align: center; overflow-wrap: normal; word-break: normal; hyphens: none; letter-spacing: 0.01em; }
+.bigcard-target { margin: 0; width: 100%; font-weight: 800; line-height: 1.18; text-align: center; overflow-wrap: normal; word-break: normal; hyphens: none; letter-spacing: 0.01em; white-space: pre-line; }
 .bigcard-details { border-top: 1px solid var(--line); padding: 8px 4px; max-height: 30vh; overflow: auto; }
 .bigcard-reading { margin: 0 0 4px; font-size: 1.15rem; color: var(--accent); }
 .bigcard-source { margin: 0; font-size: 1rem; color: var(--muted); }
@@ -307,7 +307,7 @@ p { margin: 6px 0; }
 .check-source { text-align: left; background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 12px; font-size: 1.7rem; font-weight: 700; line-height: 1.4; color: var(--text); cursor: pointer; }
 .check-source:disabled { color: var(--muted); cursor: default; }
 .check-edit textarea { font-size: 1.4rem; background: var(--bg); color: var(--text); border: 2px solid var(--accent); }
-.check-target { font-size: 1.35rem; line-height: 1.45; color: var(--text); padding: 4px 2px; }
+.check-target { font-size: 1.35rem; line-height: 1.45; color: var(--text); padding: 4px 2px; white-space: pre-line; }
 .check-wait { color: var(--muted); font-weight: 600; }
 .check-refining { display: block; font-size: 0.85rem; color: var(--muted); }
 .check-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; padding: 6px 0; }

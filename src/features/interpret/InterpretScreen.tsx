@@ -1010,7 +1010,9 @@ export function japaneseChunks(text: string): string[] {
   for (const { segment } of new Seg('ja', { granularity: 'word' }).segment(text)) {
     const prev = out[out.length - 1];
     if (/^\s+$/.test(segment)) {
-      out.push(segment); // 空白はそのまま区切りにする
+      // 改行は 1 つずつ "\n" のかたまりにする（全画面で改行として出す。注文の品ごとの行など）
+      if (segment.includes('\n')) out.push(...(segment.match(/\n/g) ?? []));
+      else out.push(segment); // 空白はそのまま区切りにする
       continue;
     }
     // 助詞・句読点と、数字のあとの単位（20分）は前のかたまりにくっつける
@@ -1351,11 +1353,15 @@ function BigCard({
           {big.text ? (
             <p ref={textRef} className="bigcard-target" lang={big.lang}>
               {big.lang === 'ja'
-                ? japaneseChunks(big.text).map((c, i) => (
-                    <span key={i} className="nowrap">
-                      {c}
-                    </span>
-                  ))
+                ? japaneseChunks(big.text).map((c, i) =>
+                    c === '\n' ? (
+                      <br key={i} />
+                    ) : (
+                      <span key={i} className="nowrap">
+                        {c}
+                      </span>
+                    ),
+                  )
                 : big.text}
             </p>
           ) : item.status === 'error' ? (
