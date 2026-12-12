@@ -395,6 +395,9 @@ p { margin: 6px 0; }
 /* 元の音声がないときは、ほかの押せないボタンよりも目立たなくする */
 .bigcard-audio:disabled { opacity: 0.2; border-style: dashed; }
 .bigcard-audio.on, .bigcard-copy.on { color: var(--accent); border-color: var(--accent); }
+.bigcard-show-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 0; }
+.bigcard-show-pair .bigcard-show { padding: 0 8px; font-size: 1rem; white-space: nowrap; }
+.bigcard-show:disabled { opacity: 0.4; }
 .bigcard-actions .bigcard-show { white-space: nowrap; padding: 0 12px; min-height: 44px; font-size: 1rem; }
 .bigcard-actions .bigcard-copy { padding: 0 7px; font-size: 0.85rem; }
 .bigcard-actions .bigcard-icon { min-width: 34px; }

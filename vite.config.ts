@@ -44,7 +44,7 @@ export default defineConfig({
       },
       workbox: {
         // アプリシェルだけをキャッシュする。旅行データ（IndexedDB）や Supabase への通信は扱わない
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,wav}'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/auth\//],
         runtimeCaching: [],

@@ -11,6 +11,7 @@ import { BIGCARD_SCALES, getBigcardScale, setBigcardScale, stepScale } from './b
 import { REPLY_MICS, replyMicState } from './replyMics';
 import { typedShowItem } from './typedShow';
 import { bigcardText } from './bigcardText';
+import { micSoundFor, playMicSound } from './micSound';
 import { groupByDay } from './historyDays';
 import { recordTranslateLocation } from './translateLocation';
 import { mapUrl } from '../../lib/geo';
@@ -337,6 +338,14 @@ export function InterpretScreen() {
     }, 800);
     return () => window.clearInterval(t);
   }, [waiting, canUsePc, db]);
+
+  // マイクの開始・終了で効果音を鳴らす（メイン・確かめる・見せる／読む のどこから録っても）
+  const wasRecordingRef = useRef(false);
+  useEffect(() => {
+    const s = micSoundFor(wasRecordingRef.current, recording);
+    wasRecordingRef.current = recording;
+    if (s) playMicSound(s);
+  }, [recording]);
 
   // 録音中は移動させない
   useEffect(() => {
@@ -1393,6 +1402,17 @@ function BigCard({
       {details && item.reading && (
         <div className="bigcard-details">
           <p className="bigcard-reading">{item.reading}</p>
+        </div>
+      )}
+      {/* 読む画面（相手の文・手入力から開いた など）からも、向かい・隣に見せられるようにする */}
+      {phase === 'read' && (
+        <div className="bigcard-show-pair">
+          <button className="bigcard-show" disabled={!big.text || reply.recording} onClick={() => setShow('face')}>
+            ↻ 向かいに見せる
+          </button>
+          <button className="bigcard-show" disabled={!big.text || reply.recording} onClick={() => setShow('side')}>
+            → 隣に見せる
+          </button>
         </div>
       )}
       <div className="bigcard-actions">
