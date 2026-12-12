@@ -10,7 +10,7 @@ import { supabase } from '../../lib/supabase';
 import { BIGCARD_SCALES, getBigcardScale, setBigcardScale, stepScale } from './bigcardSize';
 import { REPLY_MICS, replyMicState } from './replyMics';
 import { typedShowItem } from './typedShow';
-import { bigcardText } from './bigcardText';
+import { bigcardSubText, bigcardText } from './bigcardText';
 import { micSoundFor, playMicSound } from './micSound';
 import { groupByDay } from './historyDays';
 import { recordTranslateLocation } from './translateLocation';
@@ -1154,6 +1154,8 @@ function BigCard({
   const [original, setOriginal] = useState(false);
   const canOriginal = !!item.sourceText && item.sourceText !== t;
   const big = bigcardText(item, original && canOriginal);
+  // 大きな文の下に、もう一方（ふだんは元の入力）を薄く添える
+  const sub = big.text ? bigcardSubText(item, original && canOriginal) : null;
 
   // 枠に収まる最大の文字の大きさを探す（画面の向きや大きさが変わったら探し直す）
   const fit = useCallback(() => {
@@ -1362,6 +1364,11 @@ function BigCard({
             <p className="bigcard-wait">{rt.wait}</p>
           )}
         </div>
+        {sub && (
+          <p className="bigcard-sub" lang={sub.lang}>
+            {sub.text}
+          </p>
+        )}
         <div className="bigcard-reply" lang={lang}>
           {reply.recording && reply.liveText && <p className="bigcard-live">{reply.liveText}</p>}
           {/* 文字の大きさのボタンは、マイクの左右に置く */}

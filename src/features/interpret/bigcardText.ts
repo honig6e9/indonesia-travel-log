@@ -16,3 +16,14 @@ export function bigcardText(item: Interpretation, original = false): { text: str
   const lang: 'ja' | 'id' = speaker === 'them' ? 'ja' : 'id';
   return { text: (item.sourceLang === lang ? item.sourceText : item.targetText) ?? '', lang };
 }
+
+/**
+ * 大きな文の下に薄く添える文。訳を大きく出しているときは元の入力を、元の入力を大きく出しているときは訳を出す。
+ * 大きな文と同じ（訳さずにそのまま出した など）か、まだなければ null。
+ */
+export function bigcardSubText(item: Interpretation, original = false): { text: string; lang: 'ja' | 'id' } | null {
+  const big = bigcardText(item, original);
+  const other = bigcardText(item, !original);
+  if (!other.text || other.text === big.text) return null;
+  return other;
+}

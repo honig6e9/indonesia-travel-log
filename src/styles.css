@@ -292,6 +292,8 @@ p { margin: 6px 0; }
 .add-row .btn { white-space: nowrap; }
 /* 日本語は文節で改行する（Chrome 119 以降） */
 .bigcard-target.chunked .nowrap { white-space: nowrap; }
+/* 大きな文の下に薄く添える元の文（逆さにしたときも一緒に回る） */
+.bigcard-sub { margin: 4px 0 0; font-size: 1.05rem; line-height: 1.4; color: var(--muted); opacity: 0.8; text-align: center; max-height: 20vh; overflow: auto; }
 .bigcard-heard { margin: 0 0 4px; font-size: 0.95rem; line-height: 1.4; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 /* 逆さにしたときは、聞き取りの行をこちら側（下）に置く */
 .bigcard.flipped .bigcard-heard { order: 2; margin: 4px 0 0; }
